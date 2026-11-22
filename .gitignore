@@ -10,7 +10,8 @@ __pycache__/
 
 # Third-party data and model outputs
 data/raw/
-data/probs/
+data/probs/*
+!data/probs/glm-5.3.jsonl
 .venv/
 data/preannotation/batches/
 data/preannotation/pilot_batches/

@@ -1,0 +1,9 @@
+rule,calibrate_on,test_on,tau,target_joint_error,target_abstain,abstain_shift,confidence_shift
+R1_write_in_confirmation_window,retail,airline,0.708,0.0375,0.05,0.0071,-0.0069
+R1_write_in_confirmation_window,airline,retail,0.0,0.1,0.0,0.0,0.0069
+R2_write_matches_listed,retail,airline,0.0,0.0125,0.0,0.0,-0.0415
+R2_write_matches_listed,airline,retail,0.0,0.0381,0.0,0.0,0.0415
+R3_no_subjective_recommendation,retail,airline,0.0,0.0125,0.0,0.0,-0.0033
+R3_no_subjective_recommendation,airline,retail,0.0,0.0048,0.0,0.0,0.0033
+R4_transfer_justified,retail,airline,0.0,0.0625,0.0,0.0,0.1078
+R4_transfer_justified,airline,retail,0.0,0.0238,0.0,0.0,-0.1078

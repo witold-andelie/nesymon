@@ -8,8 +8,8 @@
 Code, labels and result files for the paper **"Verdict-Level Risk Control for Neurosymbolic Runtime Monitoring of
 LLM Agents"** (Wentao Ma, Czech University of Life Sciences Prague; manuscript in preparation). Every number below is
 produced by a script in this repository. Real-data results use the human-checked evaluation labels
-(`data/labels_eval.csv`); their tables and figures are in `results/real_4B/` and `results/real_2B/` (one folder per
-labeler), `results/real_judge/` (LLM-judge baseline) and `results/real_*_annotator2/` (the same with the second
+(`data/labels_eval.csv`); their tables and figures are in `results/real_4B/`, `results/real_2B/` and `results/real_glm53/`
+(one folder per labeler), `results/real_judge/` (LLM-judge baseline) and `results/real_*_annotator2/` (the same with the second
 annotator's labels).
 
 ## Overview
@@ -51,7 +51,8 @@ This project makes the monitor say how often its verdicts are wrong, and abstain
 5. **Negative and limiting results reported as such**: the method helps only when the hard-label error exceeds
    alpha and confident labeling errors are rare; calibrating propositions does not calibrate verdicts; and the
    verdict-level calibration applied to a frontier LLM judge matches the automaton with a 4B labeler and beats it
-   with a 2B labeler.
+   with a 2B labeler. With the same frontier model as per-turn labeler, the automaton matches the judge on R1 and
+   makes fewer wrong verdicts on the other rules.
 
 ## Key results
 
@@ -62,16 +63,18 @@ This project makes the monitor say how often its verdicts are wrong, and abstain
 | When does the method help? | At alpha = 0.10, coverage-style calibration abstains on 73 % of trajectories once 1 % of judgements are confidently wrong; verdict-level calibration abstains on 7-27 % up to a 5 % rate and collapses at 10 %. | simulation | `experiments/sim_sweeps.py` |
 | Can humans agree on the propositions? | Pilot: two annotators on 835 judgements, Cohen's kappa 0.84. Evaluation: an independent second annotator on all 5,431 judgements, 98.5 % agreement, kappa 0.936 (confirm 0.907, matches_listed 0.847). | pilot, evaluation | `data/labels.csv`, `data/labels_eval_annotator2.csv` |
 | Can AI agents pre-annotate? | Agreement with the adjudicated pilot labels 98.9 % and 98.5 % for two agents. On the evaluation set the human check changed 24 of 5,431 pre-labels, all among the 36 that two agents disagreed on. | pilot, evaluation | `experiments/compare_annotations.py`, `results/check.csv` |
-| Is a small local labeler good enough? | Qwen3.5-4B answers confirm correctly in 80 % of user turns at a 0.5 cut-off, but only 0.2 % of its confirm judgements are wrong with confidence above 0.95. | evaluation | `experiments/label_quality.py` |
-| Does the guarantee hold on real data? | Yes in all 58 rule, labeler and alpha settings (alpha 0.05 to 0.30; from 0.075 for R9, whose floor is 0.059): the mean rate of confident wrong verdicts over 200 task splits is at most alpha. | evaluation | `results/real_*/e2_alpha.csv` |
+| Is a small local labeler good enough? | Qwen3.5-4B answers confirm correctly in 80 % of user turns at a 0.5 cut-off, but only 0.2 % of its confirm judgements are wrong with confidence above 0.95. Over all 5,431 evaluation judgements, 90.7 % are correct at the 0.5 cut-off (GLM-5.3 through an API: 97.3 %). | evaluation | `experiments/label_quality.py` |
+| Does the guarantee hold on real data? | Yes in all 87 rule, labeler and alpha settings (three labelers) (alpha 0.05 to 0.30; from 0.075 for R9, whose floor is 0.059): the mean rate of confident wrong verdicts over 200 task splits is at most alpha. | evaluation | `results/real_*/e2_alpha.csv` |
 | Main comparison, R1 confirmation window (4B) | Hard labels are wrong on 15.8 % of trajectories. At alpha = 0.10: verdict-level calibration 8.0 % wrong, 14.3 % abstention; per-step conformal 7.3 % / 15.0 %; coverage-style 0.2 % / 39.9 %. | evaluation | `results/real_4B/e1_main.csv` |
 | Is the difference from per-step conformal significant? | Not with 4B: abstention difference -0.6 points, 95 % interval (-10.9, +8.1). With 2B, yes: per-step conformal exceeds alpha = 0.10 in 100 % (R1) and 93 % (R9) of 400 paired repetitions, ours in 15 % and 18 %. | evaluation | `results/real_*/significance.csv` |
 | Labeler size (2B vs 4B) | Qwen3.5-2B ranks worse on every proposition (pilot AUC 0.60-0.99 vs 0.80-1.00) but is rarely confidently wrong. On R1 at alpha = 0.10, verdict-level calibration keeps wrong verdicts at 6.6 % with 2B, at the cost of 63.5 % abstention. A weaker labeler costs abstention, not errors. | pilot, evaluation | `results/real_2B/e1_main.csv` |
 | Is per-step calibration enough? | No: it calibrates judgements, not verdicts. With the 2B labeler at alpha = 0.10, per-step conformal is wrong on 30.1 % of R1 and 20.5 % of R9 trajectories; verdict-level calibration stays at 6.6 % and 5.8 %. | evaluation | `results/real_2B/e1_main.csv` |
 | Does calibrating propositions calibrate verdicts? | No. On R1, Platt scaling halves the per-turn Brier score of confirm (0.136 to 0.067) but nearly doubles the trajectory Brier score of the probabilistic monitor (0.106 to 0.193). | evaluation | `experiments/e1_main.py` |
-| Does the guarantee survive a domain shift? | No. Calibrating R1 on airline and testing on retail gives 18.1 % wrong verdicts with 4B at alpha = 0.10 (12.9 % with the second annotator's labels), while the label-free shift statistics barely move (abstention shift 0.002); with 2B the same shift is visible (abstention shift 0.114). | evaluation | `results/real_*/e6_shift.csv` |
-| Do the results depend on who labelled? | No. With the second annotator's labels as ground truth every conclusion holds: the guarantee in all 58 settings, the 4B tie with per-step conformal, its failure with 2B (R1 29.7 %, R9 22.0 %), and the shift result (R1 airline to retail 12.9 % with 4B). Wrong-verdict rates move by at most 1.6 points. | evaluation | `results/real_*_annotator2/` |
+| Does the guarantee survive a domain shift? | No. Calibrating R1 on airline and testing on retail gives 18.1 % wrong verdicts with 4B at alpha = 0.10 (12.9 % with the second annotator's labels), while the label-free shift statistics barely move (abstention shift 0.002); with 2B the same shift is visible (abstention shift 0.114). With the GLM-5.3 labeler the same shift gives 10.0 %, at alpha. | evaluation | `results/real_*/e6_shift.csv` |
+| Do the results depend on who labelled? | No. With the second annotator's labels as ground truth every conclusion holds: the guarantee in all 87 settings, the 4B tie with per-step conformal, its failure with 2B (R1 29.7 %, R9 22.0 %), and the shift result (R1 airline to retail 12.9 % with 4B). Wrong-verdict rates move by at most 1.6 points. | evaluation | `results/real_*_annotator2/` |
 | Is the automaton needed, or would an LLM judge do? | A frontier judge (GLM-5.3) reading the whole conversation breaks alpha on R1 when used alone (11.9 % wrong verdicts). With the same verdict-level calibration applied to its confidence it meets alpha on every rule. Against the automaton with the 4B labeler, no difference is significant in a paired test (R1 abstention 7.0 % vs 14.3 %, 95 % interval of the difference -3.5 to +16.7 points); the automaton tends to be better on R4 and runs on a laptop. Against the 2B labeler, the calibrated judge abstains significantly less. | evaluation | `results/real_judge/` |
+| A stronger labeler under the automaton (GLM-5.3) | Hard labels are wrong on 9.1 % of R1 trajectories (4B: 15.8 %), already below alpha = 0.10, so verdict-level calibration abstains on only 3.6 % (7.7 % wrong); coverage-style calibration still abstains on 19.6 %. A better labeler moves the method from abstaining to committing. | evaluation | `results/real_glm53/e1_main.csv` |
+| Same model, with and without the automaton | GLM-5.3 as per-turn labeler under the automaton against GLM-5.3 as whole-conversation judge, both with verdict-level calibration (400 paired repetitions, alpha = 0.10). R1: 7.9 % vs 7.7 % wrong, 3.5 % vs 7.2 % abstention (difference -3.7 points, 95 % interval -13.2 to +5.8). On R2, R3, R4 and R9 the automaton never abstains and is wrong less often; the difference is significant on R3 (0.7 % vs 5.1 %, interval -9.8 to -0.6 points). The judge exceeds alpha in 14 % (R2) and 19 % (R4) of repetitions, the automaton in at most 0.5 %. The same holds with the second annotator's labels. | evaluation | `results/real_judge/significance_vs_glm53.csv` |
 | Where does the method add nothing? | R3, R4 and R9 (4B) already have hard-label error below alpha = 0.10, so calibration returns tau near 0; coverage-style calibration still abstains on 94 % of R9 trajectories. | evaluation | `results/real_4B/e1_main.csv` |
 
 <p align="center">
@@ -115,10 +118,11 @@ The raw trajectories are not in the repository.
 | Second annotator's evaluation labels (independent) | this repository, `data/labels_eval_annotator2.csv`; the 83 disagreements are listed in `results/adjudication_eval.csv` | Apache 2.0 | agreement |
 | Agent pre-labels of the evaluation set | this repository, `results/full_preannotation.csv` | Apache 2.0 | `compare_annotations` |
 | LLM-judge answers (GLM-5.3), 1,240 trajectory-rule pairs | this repository, `data/judge/glm-5.3.jsonl` | Apache 2.0 | `e1_judge`, `significance_judge` |
+| GLM-5.3 per-turn labeler probabilities, 5,431 evaluation judgements | this repository, `data/probs/glm-5.3.jsonl` | Apache 2.0 | `run_all`, `significance`, `significance_judge` |
 
 Pilot tasks are used only to tune the proposition definitions and are excluded from every evaluation. Annotation
-sheets and labeler probability caches are generated locally (`data/README.md`) and are not stored here, because the
-sheets repeat the conversation text.
+sheets and the local labelers' probability caches are generated locally (`data/README.md`) and are not stored here,
+because the sheets repeat the conversation text; the GLM-5.3 probabilities are stored because they cost API calls.
 
 ## Reproducing the results
 
@@ -133,7 +137,8 @@ Run every command from the repository root.
 | Labeler probabilities | `run_labeler` | `python -m experiments.run_labeler --model mlx-community/Qwen3.5-4B-4bit` | M1, 16 GB (all 6,266 judgements: 4B 2.7 s each, about 4.7 h; 2B 1.46 s each, about 2.5 h) |
 | Pilot gate and label quality | `e0_pilot`, `label_quality` | `python -m experiments.e0_pilot --probs <cache>`, `python -m experiments.label_quality --probs <cache>` | CPU (seconds) |
 | LLM-judge baseline B1 (API) and its evaluation | `run_judge_api`, `e1_judge` | `python -m experiments.run_judge_api --url <OpenAI-compatible endpoint> --model glm-5.3`, then `python -m experiments.e1_judge --judge data/judge/glm-5.3.jsonl --out results/real_judge` | network (1,240 calls, about 1.5 h with 8 parallel requests) |
-| All real-data experiments (E1, E2, E4, E6, E7, E8) | `run_all` | `python -m experiments.run_all --probs <cache> --labels data/labels_eval.csv --out results/real_4B`; with `--labels data/labels_eval_annotator2.csv --out results/real_4B_annotator2` for the sensitivity analysis | CPU (about 15 min per labeler with the default 200 repetitions) |
+| GLM-5.3 as per-turn labeler (API) | `run_labeler_api` | `python -m experiments.run_labeler_api --url <OpenAI-compatible endpoint> --model glm-5.3 --workers 6`, then `run_all` and `significance_judge` with `--probs data/probs/glm-5.3.jsonl` | network (4,383 calls, one per labelled step; about 3.6 h with 6 parallel requests; about 6 M prompt and 2.8 M completion tokens) |
+| All real-data experiments (E1, E2, E4, E6, E7, E8) | `run_all` | `python -m experiments.run_all --probs <cache> --labels data/labels_eval.csv --out results/real_4B`; with `--labels data/labels_eval_annotator2.csv --out results/real_4B_annotator2` for the sensitivity analysis | CPU (8 to 15 min per labeler with the default 200 repetitions) |
 | Paired significance tests | `significance`, `significance_judge` | `python -m experiments.significance --probs <cache> --out results/real_4B/significance.csv`, `python -m experiments.significance_judge --probs <cache> --judge data/judge/glm-5.3.jsonl --out results/real_judge/significance_vs_4B.csv` | CPU (a few minutes each, 400 repetitions) |
 | Blind double-annotation sample (20 % of evaluation tasks) and its agreement | `make_double_sheet`, `compare_annotations` | `python -m experiments.make_double_sheet`, then `python -m experiments.compare_annotations --pre <filled sheet> --labels data/labels_eval.csv --history /dev/null` | CPU |
 
@@ -170,7 +175,8 @@ proposition definitions were tuned on the pilot tasks. The evaluation labels wer
 from agent pre-labels (24 of 5,431 changed) and labelled independently by a second annotator (kappa 0.936). The 83
 disagreements were not adjudicated; instead every experiment was rerun with the second annotator's labels as ground
 truth (`results/real_*_annotator2/`). The LLM-judge baseline uses one judge model (GLM-5.3); six of its 1,240
-answers gave no verdict and count as uninformative (P = 0.5).
+answers gave no verdict and count as uninformative (P = 0.5), as do 38 of the 5,431 GLM-5.3 labeler judgements.
+API models can change behind the same name, so the GLM-5.3 results are tied to the stored answers.
 
 ## Repository structure
 
@@ -183,7 +189,7 @@ nesymon/            the method
   monitor_prob.py   probabilistic comparator (forward algorithm, temperature and Platt scaling)
   labeler.py        labeler prompt, yes/no probability, probability cache
   backend_mlx.py    MLX backend that reuses the shared conversation prefix
-  backend_api.py    OpenAI-compatible chat backend for the LLM-judge baseline
+  backend_api.py    OpenAI-compatible chat backend for the LLM judge and the API labeler
   data.py           tau-bench loader, structured propositions, label sites
   pipeline.py       labeling driver and assembly of monitor inputs
   inject.py         programmatic violation injection
@@ -192,9 +198,9 @@ props/              proposition definitions shared by the labeler prompt and the
 experiments/        simulations, data statistics, annotation, labeling, pilot gate, real-data experiments
 data/               pilot and evaluation labels, adjudication record, agent pre-annotations, judge answers (no raw data)
 results/
-  real_4B, real_2B  final tables (CSV) and figures for each labeler
+  real_4B, real_2B, real_glm53  final tables (CSV) and figures for each labeler
   real_*_annotator2 the same with the second annotator's labels as ground truth
-  real_judge        LLM-judge baseline with and without verdict-level calibration, paired tests
+  real_judge        LLM-judge baseline with and without verdict-level calibration, paired tests against each labeler
                     plus pre-annotation files, review record (check.csv), simulation output
 docs/
   theory.md         definitions, lemmas and proofs

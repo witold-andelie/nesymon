@@ -1,6 +1,6 @@
 # Design review and decision log
 
-Last updated 2026-11-18. "Checked" means verified by code or data in this repository; "search" means
+Last updated 2026-11-22. "Checked" means verified by code or data in this repository; "search" means
 a web search (titles and abstracts only); "author" means a decision or verification supplied by the
 project author and not re-verified here.
 
@@ -18,12 +18,13 @@ project author and not re-verified here.
 | Formula form | "G over a past formula" rules also stated in pure-past form (H, read at the last position) | Implemented and tested equivalent (`PAST_FORM`). LTLf2DFA accepts LTLf or pure-past formulas but not a mix (its README, checked 2026-11-16), so the pure-past form is the one to cross-check with it |
 | Annotator aids | Reference solution actions are given to human annotators, never to the labeler | Written next to each annotation sheet |
 | Shift detection (E6) | Label-free indicators only (labeler confidence, abstention rate); stated to detect input shift only | Implemented in `analyses.cross_domain` |
-| Uncertainty reporting | Task-level bootstrap intervals; paired resampling tests for method comparisons | Implemented (`bootstrap_ci`, `experiments/significance*.py`), reported in 2.17 and 2.18 |
+| Uncertainty reporting | Task-level bootstrap intervals; paired resampling tests for method comparisons | Implemented (`bootstrap_ci`, `experiments/significance*.py`), reported in 2.17 to 2.19 |
 | Pilot hygiene | Proposition definitions are iterated on pilot tasks only; pilot tasks are excluded from the final evaluation | Implemented (`data/pilot_tasks.json`) |
 | Label release | Publish the human-checked proposition labels as a dataset | Released in the repository: 835 pilot and 5,431 evaluation judgements, both double-annotated (evaluation kappa 0.936) |
 | Labeler | Qwen3.5-4B (main) and Qwen3.5-2B (size ladder), 4-bit MLX, local | Done for all 6,266 judgements (2.12, 2.14) |
 | Evaluation labels | Reviewer-checked agent pre-labels as ground truth; independent second annotation; disagreements not adjudicated, sensitivity analysis instead | Done (2.15, 2.16) |
 | LLM-judge baseline | GLM-5.3 through an OpenAI-compatible API, alone and with verdict-level calibration | Done (2.18) |
+| Frontier labeler | GLM-5.3 as per-turn labeler under the automaton, compared with GLM-5.3 as judge | Done (2.19) |
 | Framing | The verdict-level loss and its calibration are the core contribution; the automaton with a small local labeler is one instance of it (2.18) | Recommended; to be confirmed by the author |
 
 ## 2. Evidence gathered so far
@@ -610,6 +611,62 @@ and resampled test tasks for both; `results/real_judge/significance_vs_4B.csv`, 
 - Per-repetition risk: the calibrated judge exceeds alpha in 32 percent of repetitions on R1 and 19 percent on R4,
   the monitor in 25 and 0 percent; both guarantees hold only in expectation.
 
+### 2.19 GLM-5.3 as per-turn labeler: the same model with and without the automaton
+
+`experiments/run_labeler_api.py` asks GLM-5.3 (opencode Go endpoint, temperature 0) the labeler's question for every
+labelled step of the evaluation set: the conversation up to turn t, then each proposition judged at that step with its
+definition and one positive and one negative example, answered as "Yes or No, confidence 50-100". 4,383 calls for
+5,431 judgements, about 3.6 h with 6 parallel requests (the provider's limit), 0 failed calls; 38 judgements (0.7
+percent) had no parsable answer after three attempts and are set to P = 0.5. Probabilities:
+`data/probs/glm-5.3.jsonl`; results: `results/real_glm53/` and `results/real_glm53_annotator2/`.
+
+Labeler accuracy at the 0.5 cut-off against the reviewer labels (all 5,431 judgements; Brier score in brackets):
+
+| Labeler | All | confirm | matches_listed | transfer_justified | asks_compensation |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3.5-4B | 0.907 (0.091) | 0.811 | 0.891 | 0.844 | 0.933 |
+| Qwen3.5-2B | 0.911 (0.074) | 0.887 | 0.687 | 0.812 | 0.881 |
+| GLM-5.3 | 0.973 (0.020) | 0.954 | 0.951 | 0.750 | 0.973 |
+
+Main table at alpha = 0.10 (reviewer labels; second annotator's labels in brackets), wrong verdicts / abstention:
+
+| Rule | Hard labels | Per-step conformal | Verdict-level (ours) | Coverage-style |
+| --- | --- | --- | --- | --- |
+| R1 | 0.091 (0.088) | 0.091 / 0.000 | 0.077 / 0.036 (0.073 / 0.039) | 0.012 / 0.196 |
+| R2 | 0.030 | 0.029 / 0.003 | 0.030 / 0.000 | 0.030 / 0.001 |
+| R3 | 0.007 | 0.007 / 0.000 | 0.007 / 0.000 | 0.007 / 0.000 |
+| R4 | 0.036 | 0.006 / 0.078 | 0.036 / 0.000 | 0.036 / 0.000 |
+| R9 | 0.025 | 0.025 / 0.000 | 0.025 / 0.000 | 0.001 / 0.353 |
+
+- The guarantee holds in all 29 settings of E2 with both label sets.
+- With a strong labeler the hard-label error is already below alpha on every rule, so verdict-level calibration
+  commits almost everywhere (R1 abstention 3.6 percent against 14.3 percent with 4B). Coverage-style calibration
+  still abstains on 20 percent (R1) and 35 percent (R9) of trajectories: its cost does not vanish with a better
+  labeler, because it pays for every uncertain judgement, not only those that change the verdict.
+- Shift: calibrating R1 on airline and testing on retail gives 10.0 percent wrong verdicts (4B: 18.1 percent), at
+  alpha rather than above it.
+
+Paired test, automaton with the GLM-5.3 labeler minus calibrated GLM-5.3 judge (400 repetitions;
+`results/real_judge/significance_vs_glm53.csv`, `results/real_judge_annotator2/significance_vs_glm53.csv`):
+
+| Rule | Abstention difference (95 % interval) | Joint-error difference (95 % interval) | Share above alpha, monitor / judge |
+| --- | --- | --- | --- |
+| R1 | -0.037 (-0.132, +0.058) | +0.002 (-0.086, +0.075) | 28 % / 32 % |
+| R1, second annotator's labels | -0.073 (-0.167, +0.029) | 0.000 (-0.092, +0.075) | 28 % / 23 % |
+| R2 | -0.059 (-0.339, 0.000) | -0.040 (-0.098, +0.023) | 0 % / 14 % |
+| R3 | -0.001 (-0.006, 0.000) | -0.044 (-0.098, -0.006) | 0 % / 2 % |
+| R4 | -0.025 (-0.121, 0.000) | -0.039 (-0.092, +0.012) | 0.5 % / 19 % |
+| R9 | -0.004 (-0.042, 0.000) | 0.000 (-0.063, +0.063) | 1 % / 2 % |
+
+- Holding the model fixed, the automaton is never significantly worse: on R1 the two are alike (the automaton tends to abstain
+  less), and on R2, R3 and R4 it makes fewer wrong verdicts without abstaining. Only R3 is significant at the 95
+  percent level (also with the second annotator's labels, -0.051, interval -0.098 to -0.012).
+- This answers the question left open in 2.18: the judge's advantage over the 4B automaton appears to come from the
+  stronger model, not from reading the whole conversation. With the same model, decomposing the rule into per-turn
+  propositions and an automaton costs nothing on R1 and helps on the rules whose violation the judge must find in a
+  long conversation.
+- Caveat: one API model, whose behaviour can change behind the same name; the stored answers fix these numbers.
+
 ## 3. Theory: what holds and what to state carefully
 
 Verified (no counterexample over 300 random traces per rule, 8 rules, 22 thresholds; see
@@ -669,8 +726,9 @@ What remains specific to this work:
 - the regime characterisation (when the approach helps, when it collapses);
 - the released label set (6,266 double-annotated proposition judgements on tau-bench).
 
-Positioning after the judge baseline (2.18): verdict-level calibration applied to an end-to-end LLM judge meets
-alpha as well, and with the 4B labeler neither the judge nor the automaton dominates. Calibrating a judge over
+Positioning after the judge baseline (2.18, 2.19): verdict-level calibration applied to an end-to-end LLM judge meets
+alpha as well, and with the 4B labeler neither the judge nor the automaton dominates. With the same model as labeler
+(GLM-5.3), the automaton matches the judge on R1 and makes fewer wrong verdicts on R2 to R4 (significant on R3). Calibrating a judge over
 whole trajectories is close to ToolChain-CRC's ground, so the paper must argue the automaton's specific value:
 ordering rules compiled once and checked online, one labeler call per turn shared by all rules, the violating step
 reported, and a small model that runs locally.
@@ -728,12 +786,12 @@ Check quartile and warning-list status before choosing.
 ## 8. Next steps
 
 Done: pilot and evaluation labels (double-annotated), both labelers, all experiments E1-E8, sensitivity to the
-annotator, significance tests, and the LLM-judge baseline.
+annotator, significance tests, the LLM-judge baseline, and GLM-5.3 as labeler under the automaton (2.19).
 
 1. Confirm the framing (section 1, last row): verdict-level calibration as the core contribution.
 2. Optional variant: a high-probability guarantee (an upper confidence bound on the calibration risk, as in
    Learn-then-Test), because single calibrations exceed alpha in 15 to 25 percent of repetitions (2.17).
-3. Write the paper: method and theory from `docs/theory.md`, results from sections 2.15 to 2.18.
+3. Write the paper: method and theory from `docs/theory.md`, results from sections 2.15 to 2.19.
 4. Post a preprint; then submit (venue in section 7, to be checked against the current JCR tables).
 5. If a reviewer asks: adjudicate the 83 evaluation disagreements (`results/adjudication_eval.csv`), add a newer
    agent's trajectories, or test a hybrid of judge and automaton.
