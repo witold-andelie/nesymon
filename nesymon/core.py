@@ -265,3 +265,57 @@ def crc_threshold(cal_tasks, loss_fn, alpha, grid):
         else:
             lo = mid + 1
     return grid[lo] if lo < len(grid) else math.inf
+
+
+def _kl_bernoulli(a, b):
+    """KL(Bernoulli(a) || Bernoulli(b)) for 0 <= a <= 1, 0 < b < 1."""
+    out = 0.0
+    if a > 0:
+        out += a * math.log(a / b)
+    if a < 1:
+        out += (1 - a) * math.log((1 - a) / (1 - b))
+    return out
+
+
+def hb_pvalue(risk, n, alpha):
+    """Hoeffding-Bentkus p-value for H0: true risk > alpha, from the mean of n i.i.d. losses in [0, 1].
+
+    Bates et al. (2021), "Distribution-free, risk-controlling prediction sets": the minimum of the
+    Hoeffding bound exp(-n KL(min(risk, alpha) || alpha)) and the Bentkus bound e * P(Binom(n, alpha) <= ceil(n risk)).
+    """
+    hoeffding = math.exp(-n * _kl_bernoulli(min(risk, alpha), alpha))
+    k = math.ceil(n * risk - 1e-9)
+    bentkus = math.e * sum(math.comb(n, i) * alpha ** i * (1 - alpha) ** (n - i) for i in range(k + 1))
+    return min(1.0, hoeffding, bentkus)
+
+
+def ltt_fixed_sequence(cal_tasks, loss_fn, alpha, delta, sequence):
+    """Learn-then-Test by fixed-sequence testing (Angelopoulos et al., "Learn then Test", arXiv 2110.01052).
+
+    `sequence` lists parameters from the most to the least conservative, fixed before seeing the data. Each is tested
+    in turn at level delta and testing stops at the first non-rejection, so every returned parameter has true task-level
+    risk at most alpha, simultaneously, with probability at least 1 - delta. No monotonicity is needed. Returns the
+    certified prefix (possibly empty).
+    """
+    n, certified = len(cal_tasks), []
+    for lam in sequence:
+        if hb_pvalue(task_risk(cal_tasks, loss_fn, lam), n, alpha) > delta:
+            break
+        certified.append(lam)
+    return certified
+
+
+def ltt_threshold(cal_tasks, loss_fn, alpha, delta, grid):
+    """Smallest tau in `grid` certified by Learn-then-Test (then inf): P(true risk <= alpha) >= 1 - delta.
+
+    A high-probability counterpart of `crc_threshold`, which bounds the risk only in expectation over calibration
+    draws. With zero calibration risk the first p-value is (1 - alpha)^n, so n >= log(delta) / log(1 - alpha) tasks
+    are needed for any certificate.
+    """
+    certified = ltt_fixed_sequence(cal_tasks, loss_fn, alpha, delta, sorted(grid, reverse=True))
+    return certified[-1] if certified else math.inf
+
+
+def ltt_min_tasks(alpha, delta):
+    """Fewest calibration tasks for which Learn-then-Test can certify anything."""
+    return math.ceil(math.log(delta) / math.log(1 - alpha))

@@ -40,19 +40,22 @@ This project makes the monitor say how often its verdicts are wrong, and abstain
    loss calibrates any scorer that gives a confidence per verdict, including an end-to-end LLM judge. The loss
    hierarchy verdict <= state-relevant <= full coverage shows the usual coverage-style calibration as a more
    conservative special case.
-2. **Per-rule and per-error-class budgets** (missed violations vs false alarms), with tasks as the exchangeable unit
+2. **A high-probability variant** by Learn-then-Test, certifying P(risk <= alpha) >= 1 - delta for one
+   deployment rather than in expectation, and a certified per-rule router between the automaton and an LLM judge.
+3. **Per-rule and per-error-class budgets** (missed violations vs false alarms), with tasks as the exchangeable unit
    and the finite-sample floor alpha >= 1/(n+1) reported for every rule.
-3. **Policy rules grounded verbatim in tau-bench**: eight rules with per-domain policy quotes, automata over
+4. **Policy rules grounded verbatim in tau-bench**: eight rules with per-domain policy quotes, automata over
    mutually exclusive step types, and a confirmation-window semantics G(write -> Y(not user S confirm)) under which a
    write does not consume the confirmation.
-4. **A labelled benchmark**: proposition-level human labels on public agent trajectories with versioned definitions
+5. **A labelled benchmark**: proposition-level human labels on public agent trajectories with versioned definitions
    (6,266 judgements, all double-annotated: 835 pilot judgements with an adjudication record, and 5,431 evaluation
    judgements with two independent annotations, kappa 0.936).
-5. **Negative and limiting results reported as such**: the method helps only when the hard-label error exceeds
+6. **Negative and limiting results reported as such**: the method helps only when the hard-label error exceeds
    alpha and confident labeling errors are rare; calibrating propositions does not calibrate verdicts; and the
    verdict-level calibration applied to a frontier LLM judge matches the automaton with a 4B labeler and beats it
    with a 2B labeler. With the same frontier model as per-turn labeler, the automaton matches the judge on R1 and
-   makes fewer wrong verdicts on the other rules.
+   makes fewer wrong verdicts on the other rules. Combining automaton and judge per trajectory does not pay for its
+   multiple-testing correction.
 
 ## Key results
 
@@ -75,6 +78,8 @@ This project makes the monitor say how often its verdicts are wrong, and abstain
 | Is the automaton needed, or would an LLM judge do? | A frontier judge (GLM-5.3) reading the whole conversation breaks alpha on R1 when used alone (11.9 % wrong verdicts). With the same verdict-level calibration applied to its confidence it meets alpha on every rule. Against the automaton with the 4B labeler, no difference is significant in a paired test (R1 abstention 7.0 % vs 14.3 %, 95 % interval of the difference -3.5 to +16.7 points); the automaton tends to be better on R4 and runs on a laptop. Against the 2B labeler, the calibrated judge abstains significantly less. | evaluation | `results/real_judge/` |
 | A stronger labeler under the automaton (GLM-5.3) | Hard labels are wrong on 9.1 % of R1 trajectories (4B: 15.8 %), already below alpha = 0.10, so verdict-level calibration abstains on only 3.6 % (7.7 % wrong); coverage-style calibration still abstains on 19.6 %. A better labeler moves the method from abstaining to committing. | evaluation | `results/real_glm53/e1_main.csv` |
 | Same model, with and without the automaton | GLM-5.3 as per-turn labeler under the automaton against GLM-5.3 as whole-conversation judge, both with verdict-level calibration (400 paired repetitions, alpha = 0.10). R1: 7.9 % vs 7.7 % wrong, 3.5 % vs 7.2 % abstention (difference -3.7 points, 95 % interval -13.2 to +5.8). On R2, R3, R4 and R9 the automaton never abstains and is wrong less often; the difference is significant on R3 (0.7 % vs 5.1 %, interval -9.8 to -0.6 points). The judge exceeds alpha in 14 % (R2) and 19 % (R4) of repetitions, the automaton in at most 0.5 %. The same holds with the second annotator's labels. | evaluation | `results/real_judge/significance_vs_glm53.csv` |
+| Can a single calibration be trusted (high-probability guarantee)? | With conformal risk control a single calibration exceeds alpha = 0.10 in up to 32 % of 400 repetitions. Learn-then-Test (delta = 0.10) brings this to at most 1.5 % for every rule (R1 to R4), labeler and label set, at the cost of abstention on hard rules: R1 with 4B 13.9 % to 29.2 %, with the GLM-5.3 labeler 3.5 % to 15.7 %. R9 has too few calibration tasks (16; 22 needed). | evaluation | `results/ltt_hybrid/` |
+| Can automaton and judge be combined? | A per-rule router certified by Learn-then-Test tracks the better of the two without knowing it in advance: with 2B it sends R1 to the judge (abstention 33.5 % against 71.4 % for the automaton alone), with GLM-5.3 it keeps R2 on the automaton (4.0 % against 40.2 % for the judge), and R4 always stays on the automaton (about 1.5 % against 16.5 %). A per-trajectory cascade (judge only when the automaton abstains) abstains more than either alone on R1 (41.0 % with 4B). | evaluation | `results/ltt_hybrid/` |
 | Where does the method add nothing? | R3, R4 and R9 (4B) already have hard-label error below alpha = 0.10, so calibration returns tau near 0; coverage-style calibration still abstains on 94 % of R9 trajectories. | evaluation | `results/real_4B/e1_main.csv` |
 
 <p align="center">
@@ -139,6 +144,7 @@ Run every command from the repository root.
 | LLM-judge baseline B1 (API) and its evaluation | `run_judge_api`, `e1_judge` | `python -m experiments.run_judge_api --url <OpenAI-compatible endpoint> --model glm-5.3`, then `python -m experiments.e1_judge --judge data/judge/glm-5.3.jsonl --out results/real_judge` | network (1,240 calls, about 1.5 h with 8 parallel requests) |
 | GLM-5.3 as per-turn labeler (API) | `run_labeler_api` | `python -m experiments.run_labeler_api --url <OpenAI-compatible endpoint> --model glm-5.3 --workers 6`, then `run_all` and `significance_judge` with `--probs data/probs/glm-5.3.jsonl` | network (4,383 calls, one per labelled step; about 3.6 h with 6 parallel requests; about 6 M prompt and 2.8 M completion tokens) |
 | All real-data experiments (E1, E2, E4, E6, E7, E8) | `run_all` | `python -m experiments.run_all --probs <cache> --labels data/labels_eval.csv --out results/real_4B`; with `--labels data/labels_eval_annotator2.csv --out results/real_4B_annotator2` for the sensitivity analysis | CPU (8 to 15 min per labeler with the default 200 repetitions) |
+| High-probability guarantee and hybrids (E9) | `e9_ltt_hybrid` | `python -m experiments.e9_ltt_hybrid --probs <cache> --judge data/judge/glm-5.3.jsonl --labels data/labels_eval.csv --out results/ltt_hybrid/4B.csv` | CPU (about 1 min per labeler, 400 repetitions) |
 | Paired significance tests | `significance`, `significance_judge` | `python -m experiments.significance --probs <cache> --out results/real_4B/significance.csv`, `python -m experiments.significance_judge --probs <cache> --judge data/judge/glm-5.3.jsonl --out results/real_judge/significance_vs_4B.csv` | CPU (a few minutes each, 400 repetitions) |
 | Blind double-annotation sample (20 % of evaluation tasks) and its agreement | `make_double_sheet`, `compare_annotations` | `python -m experiments.make_double_sheet`, then `python -m experiments.compare_annotations --pre <filled sheet> --labels data/labels_eval.csv --history /dev/null` | CPU |
 
@@ -150,7 +156,8 @@ trajectory, step and proposition, so an interrupted run resumes where it stopped
 - **Automata against formulas.** Each automaton is compared with a reference LTLf semantics with past operators on
   every trace up to the tested length, and each rule's pure-past form with its future form (`tests/test_core.py`).
 - **Properties of the method.** Nested value sets, monotonicity of the verdict loss in tau, the loss hierarchy, the
-  calibration threshold and its alpha floor, and the class-conditional budgets are unit-tested; a simulated pipeline checks the main table end to end (`tests/test_pipeline.py`).
+  calibration threshold and its alpha floor, the Learn-then-Test p-value and its fixed-sequence stop, and the
+  class-conditional budgets are unit-tested; a simulated pipeline checks the main table end to end (`tests/test_pipeline.py`).
 - **Labeler cache.** Probabilities computed with the shared-prefix cache were compared with fresh model calls
   (largest difference 0.004). This check found that hybrid-attention models (Qwen3.5) cannot reuse a trimmed cache;
   all affected runs were deleted and recomputed.
@@ -165,9 +172,10 @@ trajectory, step and proposition, so an interrupted run resumes where it stopped
 ## Limitations
 
 All trajectories come from one benchmark with simulated users and two agents, in two customer-service domains. The
-guarantee holds in expectation over calibration draws, so a single calibration can exceed alpha (15 to 25 % of
-repetitions here); a high-probability variant would need an upper confidence bound on the calibration risk. It is
-also marginal over exchangeable tasks: it does not hold under a shift between calibration and use, and the
+conformal guarantee holds in expectation over calibration draws, so a single calibration can exceed alpha (15 to
+32 % of repetitions here); the Learn-then-Test variant removes this at roughly double the abstention on hard rules
+and needs at least 22 calibration tasks. Both guarantees are
+also marginal over exchangeable tasks: they do not hold under a shift between calibration and use, and the
 cross-domain result shows that label-free statistics do not always detect such a shift. Some rules have few
 tasks (R9: 40 evaluation tasks, alpha floor 0.059 with a 40 % calibration split), and three of the five rules with
 linguistic propositions have a hard-label error already below alpha = 0.10, where the method adds nothing. The
@@ -182,7 +190,7 @@ API models can change behind the same name, so the GLM-5.3 results are tied to t
 
 ```
 nesymon/            the method
-  core.py           automata over step types, value sets, online set monitor, losses, conformal risk control
+  core.py           automata over step types, value sets, online set monitor, losses, conformal risk control, Learn-then-Test
   ltlf.py           reference LTLf semantics with past operators
   evaluate.py       task splits, pooled / two-sided / class-conditional calibration, metrics, bootstrap
   baselines.py      hard-label, raw-threshold, per-step conformal and LLM-judge baselines
@@ -201,6 +209,7 @@ results/
   real_4B, real_2B, real_glm53  final tables (CSV) and figures for each labeler
   real_*_annotator2 the same with the second annotator's labels as ground truth
   real_judge        LLM-judge baseline with and without verdict-level calibration, paired tests against each labeler
+  ltt_hybrid        Learn-then-Test against conformal risk control, router and cascade hybrids (one CSV per labeler)
                     plus pre-annotation files, review record (check.csv), simulation output
 docs/
   theory.md         definitions, lemmas and proofs

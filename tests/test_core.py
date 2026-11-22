@@ -4,8 +4,9 @@ from itertools import product
 
 import pytest
 
-from nesymon.core import (ABSTAIN, COMPLIANT, VIOLATION, OnlineMonitor, crc_threshold, loss_cover,
-                          loss_verdict, monitor, true_verdict, value_set)
+from nesymon.core import (ABSTAIN, COMPLIANT, VIOLATION, OnlineMonitor, crc_threshold, hb_pvalue, loss_cover,
+                          loss_verdict, ltt_fixed_sequence, ltt_min_tasks, ltt_threshold, monitor, true_verdict,
+                          value_set)
 from nesymon.ltlf import holds
 from nesymon.monitor_prob import violation_probability
 from rules.dfas import PAST_FORM, RULES, response
@@ -146,6 +147,31 @@ def test_crc_threshold_controls_calibration_risk_and_checks_n():
     assert n / (n + 1) * risk + 1 / (n + 1) <= 0.1
     with pytest.raises(ValueError):
         crc_threshold(tasks[:5], loss, 0.1, GRID)
+
+
+def test_hoeffding_bentkus_pvalue():
+    # zero observed risk: the Bentkus term is e (1 - alpha)^n, the Hoeffding term (1 - alpha)^n
+    assert hb_pvalue(0.0, 58, 0.1) == pytest.approx(0.9 ** 58)
+    assert hb_pvalue(0.1, 58, 0.1) == 1.0 and hb_pvalue(0.3, 58, 0.1) == 1.0
+    assert hb_pvalue(0.02, 200, 0.1) < hb_pvalue(0.05, 200, 0.1) < hb_pvalue(0.08, 200, 0.1)
+    assert ltt_min_tasks(0.1, 0.1) == 22 and hb_pvalue(0.0, 21, 0.1) > 0.1 >= hb_pvalue(0.0, 22, 0.1)
+
+
+def test_ltt_is_more_conservative_than_crc_and_stops_at_first_failure():
+    dfa, _ = RULES["R1_write_in_confirmation_window"]
+    rng = random.Random(5)
+    tasks = [[random_traj(dfa, rng, 12) for _ in range(2)] for _ in range(80)]
+    loss = lambda tr, tau: loss_verdict(tr, dfa, tau)
+    tau_ltt = ltt_threshold(tasks, loss, 0.1, 0.1, GRID)
+    assert tau_ltt >= crc_threshold(tasks, loss, 0.1, GRID)
+    if not math.isinf(tau_ltt):
+        risk = sum(sum(loss(tr, tau_ltt) for tr in task) / len(task) for task in tasks) / len(tasks)
+        assert hb_pvalue(risk, len(tasks), 0.1) <= 0.1
+    assert math.isinf(ltt_threshold(tasks[:10], loss, 0.1, 0.1, GRID))     # below ltt_min_tasks
+    # a non-monotone risk: testing stops at the first non-rejection even if later parameters would pass
+    toy = [[0.0]] * 50
+    bumpy = lambda item, lam: {3: 0.0, 2: 0.5, 1: 0.0}[lam]
+    assert ltt_fixed_sequence(toy, bumpy, 0.1, 0.1, [3, 2, 1]) == [3]
 
 
 def test_probabilistic_monitor_agrees_on_certain_inputs():

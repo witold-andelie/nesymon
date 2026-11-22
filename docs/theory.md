@@ -182,6 +182,27 @@ taking $P_i^c$ over several rules with one shared threshold; the guarantee is th
 average. Stratified budgets of this kind follow Role-Stratified CRC (arXiv 2607.24343) and are not
 claimed as a contribution.
 
+**Proposition 2 (high-probability control by Learn-then-Test).** Assume the tasks are i.i.d. and let
+$R(\lambda)=\mathbb E[\bar\ell_{n+1}(\lambda)]$ be the true task-level risk of a parameter $\lambda$. Fix, before
+seeing the calibration data, a sequence $\lambda_1,\lambda_2,\dots$ (for the gate: the grid from $\tau=1$
+downwards) and a level $\delta\in(0,1)$. For each $\lambda_j$ let
+$p_j=\min\big(e^{-n\,\mathrm{KL}(\min(\hat R_n(\lambda_j),\alpha)\,\|\,\alpha)},\ e\,
+\mathbb P[\mathrm{Bin}(n,\alpha)\le\lceil n\hat R_n(\lambda_j)\rceil]\big)$, the Hoeffding-Bentkus p-value for
+$H_j: R(\lambda_j)>\alpha$. Test $H_1,H_2,\dots$ in order at level $\delta$ and stop at the first $p_j>\delta$;
+let $\Lambda$ be the set of rejected parameters. Then
+
+$$\mathbb P\big(R(\lambda)\le\alpha\ \text{for every}\ \lambda\in\Lambda\big)\ \ge\ 1-\delta .$$
+
+*Proof.* The $\bar\ell_i(\lambda)$ are i.i.d. in $[0,1]$, so $p_j$ is a valid p-value for $H_j$ (Bates et al.,
+"Distribution-free, risk-controlling prediction sets", J. ACM 2021), and fixed-sequence testing controls the
+family-wise error rate at $\delta$ (Angelopoulos et al., "Learn then Test", arXiv 2110.01052). $\square$
+
+Monotonicity is not needed, so the same statement covers combined monitors whose loss is not monotone in their
+parameters (several sequences, tested at $\delta/K$ each, by Bonferroni). With $\hat R_n=0$ the first p-value is
+$(1-\alpha)^n$, so at least $\lceil\log\delta/\log(1-\alpha)\rceil$ calibration tasks are needed (22 for
+$\alpha=\delta=0.1$), against $1/\alpha-1$ for Theorem 1. The guarantee is about the true risk of the chosen
+parameter; Theorem 1 bounds only its expectation over calibration draws.
+
 ## 4. What the guarantee does not say
 
 1. **Conditional error.** $P(\text{wrong}\mid\text{definite})\le\alpha/P(\text{definite})$ is all that

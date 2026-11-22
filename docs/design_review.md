@@ -1,6 +1,6 @@
 # Design review and decision log
 
-Last updated 2026-11-22. "Checked" means verified by code or data in this repository; "search" means
+Last updated 2026-11-23. "Checked" means verified by code or data in this repository; "search" means
 a web search (titles and abstracts only); "author" means a decision or verification supplied by the
 project author and not re-verified here.
 
@@ -18,14 +18,16 @@ project author and not re-verified here.
 | Formula form | "G over a past formula" rules also stated in pure-past form (H, read at the last position) | Implemented and tested equivalent (`PAST_FORM`). LTLf2DFA accepts LTLf or pure-past formulas but not a mix (its README, checked 2026-11-16), so the pure-past form is the one to cross-check with it |
 | Annotator aids | Reference solution actions are given to human annotators, never to the labeler | Written next to each annotation sheet |
 | Shift detection (E6) | Label-free indicators only (labeler confidence, abstention rate); stated to detect input shift only | Implemented in `analyses.cross_domain` |
-| Uncertainty reporting | Task-level bootstrap intervals; paired resampling tests for method comparisons | Implemented (`bootstrap_ci`, `experiments/significance*.py`), reported in 2.17 to 2.19 |
+| Uncertainty reporting | Task-level bootstrap intervals; paired resampling tests for method comparisons | Implemented (`bootstrap_ci`, `experiments/significance*.py`), reported in 2.17 to 2.20 |
 | Pilot hygiene | Proposition definitions are iterated on pilot tasks only; pilot tasks are excluded from the final evaluation | Implemented (`data/pilot_tasks.json`) |
 | Label release | Publish the human-checked proposition labels as a dataset | Released in the repository: 835 pilot and 5,431 evaluation judgements, both double-annotated (evaluation kappa 0.936) |
 | Labeler | Qwen3.5-4B (main) and Qwen3.5-2B (size ladder), 4-bit MLX, local | Done for all 6,266 judgements (2.12, 2.14) |
 | Evaluation labels | Reviewer-checked agent pre-labels as ground truth; independent second annotation; disagreements not adjudicated, sensitivity analysis instead | Done (2.15, 2.16) |
 | LLM-judge baseline | GLM-5.3 through an OpenAI-compatible API, alone and with verdict-level calibration | Done (2.18) |
 | Frontier labeler | GLM-5.3 as per-turn labeler under the automaton, compared with GLM-5.3 as judge | Done (2.19) |
-| Framing | The verdict-level loss and its calibration are the core contribution; the automaton with a small local labeler is one instance of it (2.18) | Recommended; to be confirmed by the author |
+| Framing | The verdict-level loss and its calibration are the core contribution; the automaton with a small local labeler is one instance of it (2.18) | Confirmed by the author (2026-11-22) |
+| High-probability guarantee | Learn-then-Test with Hoeffding-Bentkus p-values and fixed-sequence testing, next to CRC | Done (2.20) |
+| Hybrid of automaton and judge | Per-rule router and per-trajectory cascade, both certified by Learn-then-Test | Done (2.20) |
 
 ## 2. Evidence gathered so far
 
@@ -553,8 +555,8 @@ Output: `results/real_4B/significance.csv`, `results/real_2B/significance.csv`.
   method pays in abstention and keeps the mean below alpha.
 - The guarantee is in expectation over calibration draws: on a single split our method exceeds alpha in 15 to 25
   percent of repetitions, because it spends the error budget up to alpha. A high-probability version (an upper
-  confidence bound on the calibration risk, as in Learn-then-Test) is the standard remedy; it should be stated as a
-  limitation and, if time allows, added as a variant.
+  confidence bound on the calibration risk, as in Learn-then-Test) is the standard remedy; it was
+  added as a variant (2.20).
 
 ### 2.18 LLM-judge baseline B1 (GLM-5.3) with and without verdict-level risk control
 
@@ -666,6 +668,50 @@ Paired test, automaton with the GLM-5.3 labeler minus calibrated GLM-5.3 judge (
   propositions and an automaton costs nothing on R1 and helps on the rules whose violation the judge must find in a
   long conversation.
 - Caveat: one API model, whose behaviour can change behind the same name; the stored answers fix these numbers.
+
+### 2.20 High-probability guarantee (Learn-then-Test) and hybrids of automaton and judge
+
+`experiments/e9_ltt_hybrid.py`, `results/ltt_hybrid/<labeler>.csv` (and `<labeler>_annotator2.csv`): alpha = 0.10,
+delta = 0.10, 400 repetitions, 40 percent calibration, test tasks resampled, every method on the same split. Theory:
+`docs/theory.md`, Proposition 2. LTT certifies P(true risk <= alpha) >= 1 - delta; it needs at least 22 calibration
+tasks at alpha = delta = 0.1, so R9 (16) cannot be certified and is left out below.
+
+Wrong verdicts / abstention, and the share of repetitions whose test risk exceeds alpha (reviewer labels, R1):
+
+| Method | 4B labeler | 2B labeler | GLM-5.3 labeler |
+| --- | --- | --- | --- |
+| Monitor, CRC | 0.081 / 0.139 (25 %) | 0.064 / 0.638 (15 %) | 0.079 / 0.035 (28 %) |
+| Monitor, LTT | 0.027 / 0.292 (1.5 %) | 0.028 / 0.714 (0.3 %) | 0.028 / 0.157 (0.7 %) |
+| Judge (GLM-5.3), CRC | 0.077 / 0.072 (32 %) | same | same |
+| Judge (GLM-5.3), LTT | 0.028 / 0.248 (0.5 %) | same | same |
+| Router, LTT | 0.025 / 0.285 (0.5 %) | 0.021 / 0.335 (0.3 %) | 0.021 / 0.181 (0.3 %) |
+| Cascade, LTT | 0.013 / 0.410 (0.3 %) | 0.012 / 0.465 (0 %) | 0.015 / 0.355 (0 %) |
+
+- LTT does what it should: over every rule (R1 to R4), labeler and label set, no LTT method exceeds alpha in more
+  than 1.5 percent of repetitions (CRC: up to 32 percent). Test-set noise is included, so the true-risk violation
+  rate is lower still.
+- The price is abstention where the hard-label error is near or above alpha: R1 with 4B goes from 13.9 to 29.2
+  percent, with GLM-5.3 from 3.5 to 15.7 percent. Where the hard labels are already good (R3, R4, R2 with GLM-5.3)
+  LTT costs at most 5 points (R3 with 4B: 0.000 to 0.046). LTT spends the budget well below alpha (wrong verdicts about 0.03 at alpha = 0.10),
+  because with 58 calibration tasks the Hoeffding-Bentkus bound needs a calibration risk of roughly 0.03.
+- Router (per rule, the automaton or the judge, one fixed sequence each at delta / 2): it tracks the better of the
+  two without knowing it in advance. With 2B it routes R1 to the judge in 97 percent of splits (abstention 0.335
+  against 0.714 for the monitor alone; judge alone 0.248); with GLM-5.3 it routes R2 to the automaton (0.040 against
+  0.402 for the judge, difference -0.36, 95 % interval -0.70 to -0.14), and R4 to the automaton with every labeler
+  (abstention about 0.015 against 0.165 for the judge, significant with the reviewer labels). The cost of not knowing
+  is a few points of abstention relative to the better single method (at most 9 points, R1 with 2B); no such
+  difference is significant, though two intervals reach zero.
+- Cascade (automaton first, judge only when the automaton abstains; two gates, five fixed sequences by Bonferroni)
+  does not help: on R1 it abstains more than either method alone (0.41 against 0.29 and 0.25 with 4B), with fewer
+  wrong verdicts than needed. Combining two monitors per trajectory spends the error budget on a multiple-testing
+  correction, and the data (58 calibration tasks) are too few to pay for it. Its one strength is R4, where it calls
+  the judge on 5 to 10 percent of trajectories and abstains on 3 percent.
+- With the second annotator's labels the same pattern holds (largest LTT share above alpha 1.5 percent; router R1
+  with 2B 0.374 against 0.707 for the monitor).
+- Reading for the paper: CRC gives the expected-risk guarantee at low abstention; LTT gives the per-deployment
+  guarantee at roughly double the abstention on hard rules. Which to report as the main method is a choice of
+  guarantee, not of performance; the paper should present both. The router is the practical hybrid: a local
+  automaton for rules it handles, a frontier judge only for rules where the labeler is weak.
 
 ## 3. Theory: what holds and what to state carefully
 
@@ -786,12 +832,13 @@ Check quartile and warning-list status before choosing.
 ## 8. Next steps
 
 Done: pilot and evaluation labels (double-annotated), both labelers, all experiments E1-E8, sensitivity to the
-annotator, significance tests, the LLM-judge baseline, and GLM-5.3 as labeler under the automaton (2.19).
+annotator, significance tests, the LLM-judge baseline, GLM-5.3 as labeler under the automaton (2.19).
 
-1. Confirm the framing (section 1, last row): verdict-level calibration as the core contribution.
-2. Optional variant: a high-probability guarantee (an upper confidence bound on the calibration risk, as in
-   Learn-then-Test), because single calibrations exceed alpha in 15 to 25 percent of repetitions (2.17).
-3. Write the paper: method and theory from `docs/theory.md`, results from sections 2.15 to 2.19.
-4. Post a preprint; then submit (venue in section 7, to be checked against the current JCR tables).
-5. If a reviewer asks: adjudicate the 83 evaluation disagreements (`results/adjudication_eval.csv`), add a newer
-   agent's trajectories, or test a hybrid of judge and automaton.
+Also done: the high-probability guarantee (Learn-then-Test) and the router and cascade hybrids (2.20). The framing
+is confirmed: verdict-level calibration is the core contribution.
+
+1. Write the paper: method and theory from `docs/theory.md`, results from sections 2.15 to 2.20; present CRC and
+   LTT side by side.
+2. Post a preprint; then submit (venue in section 7, to be checked against the current JCR tables).
+3. If a reviewer asks: adjudicate the 83 evaluation disagreements (`results/adjudication_eval.csv`), or add a newer
+   agent's trajectories.
