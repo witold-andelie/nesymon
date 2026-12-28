@@ -76,6 +76,7 @@ def main():
     ap.add_argument("--alpha", type=float, default=0.1)
     ap.add_argument("--reps", type=int, default=200)
     ap.add_argument("--out", default="results/real_judge")
+    ap.add_argument("--name", default="e1_judge.csv", help="file name of the result")
     args = ap.parse_args()
     judge, no_verdict = {}, 0
     for r in map(json.loads, open(args.judge)):
@@ -107,7 +108,7 @@ def main():
                             for s, f in (("mean", st.mean), ("std", st.pstdev))}})
     if not rows:
         raise SystemExit("not enough judged tasks for calibration yet")
-    with open(os.path.join(args.out, "e1_judge.csv"), "w", newline="") as fh:
+    with open(os.path.join(args.out, args.name), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)

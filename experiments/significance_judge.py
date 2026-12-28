@@ -20,7 +20,7 @@ from experiments.e1_judge import judge_tasks, loss, metrics
 from experiments.e1_main import GRID
 from experiments.run_all import linguistic_rules
 from nesymon.core import crc_threshold
-from nesymon.evaluate import calibrate, evaluate
+from nesymon.evaluate import alpha_floor, calibrate, evaluate
 from nesymon.labeler import ProbCache
 from nesymon.pipeline import load_labels
 from rules.dfas import RULES
@@ -77,6 +77,10 @@ def main():
         jud = judge_tasks(rule_id, judge, cache, labels, pilot_tasks())
         if list(mon) != list(jud) or any(len(mon[k]) != len(jud[k]) for k in mon):
             raise SystemExit(f"{rule_id}: monitor and judge task lists are not aligned")
+        n_cal = round(0.4 * len(mon))
+        if args.alpha < alpha_floor(n_cal):
+            print(f"{rule_id}: {n_cal} calibration tasks, smallest level {alpha_floor(n_cal):.3f}, left out")
+            continue
         res = paired(list(mon.values()), list(jud.values()), dfa, args.alpha, args.reps)
         rows.append({"rule": rule_id, "alpha": args.alpha, "reps": args.reps, "tasks": len(mon), **res})
         print(rule_id, res, flush=True)

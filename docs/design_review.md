@@ -875,6 +875,31 @@ What follows: calibration on the verdict works for either kind of monitor, the d
 monitor, and what the automaton adds is the trace from a verdict to the judgements that decide it (`docs/theory.md`, 2b). The
 hybrids of 2.20 used the judge without the definitions and were not repeated.
 
+### 2.25 Automaton and judge at alpha = 0.05 (28 December 2026)
+
+The comparisons above use alpha = 0.10, which both sides meet without calibration on every rule; at 0.05 neither meets R1. The
+paired comparison was therefore computed at 0.05 as well, from stored answers only (400 repetitions, seed 0;
+`significance_alpha005_vs_*.csv`; rates of the judge alone over 200 splits in `e1_judge_alpha005.csv`). R9 is left out: 16
+calibration tasks support no level below 0.059.
+
+Automaton minus judge with definitions, human labels, in points:
+
+| rule | abstention, GLM-5.3 | wrong, GLM-5.3 | abstention, 4B | abstention, 2B |
+|---|---|---|---|---|
+| R1 | -7.3 (-21.3 to 7.5) | 0.2 (-5.2 to 4.0) | 7.9 (-6.9 to 27.6) | 48.5 (31.6 to 67.2) |
+| R2 | 2.9 (-4.0 to 14.9) | 1.9 (-0.6 to 5.2) | 21.3 (4.0 to 39.1) | 51.8 (40.2 to 65.5) |
+| R3 | 0.0 (0.0 to 0.0) | -0.7 (-2.3 to 0.0) | 2.8 (0.0 to 9.2) | 0.0 (0.0 to 0.0) |
+| R4 | -0.4 (-2.9 to 1.7) | -0.1 (-2.9 to 2.9) | 1.4 (-2.9 to 8.1) | 0.3 (-2.3 to 4.6) |
+
+With GLM-5.3 on both sides no interval excludes zero, with either label set. The small labelers abstain more: 4B on R2, 2B on R1
+and R2. No interval for the wrong verdicts excludes zero.
+
+All these values equal those of Learn-then-Test at alpha = delta = 0.10. This is no error. With 58 calibration tasks of two
+trajectories each, the task losses add up in steps of 0.5. Conformal risk control at 0.05 accepts a sum of at most
+0.05 * 59 - 1 = 1.95, Learn-then-Test at 0.10 and 0.10 a sum of at most 1.60. Both accept 1.5 and reject 2.0, so both choose
+the same gate in every calibration, for the automaton and for the judge. This gate has both guarantees. With another number of
+tasks the two can differ.
+
 ## 3. Theory: what holds and what to state carefully
 
 Verified (no counterexample over 300 random traces per rule, 8 rules, 22 thresholds; see
