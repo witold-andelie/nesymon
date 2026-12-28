@@ -110,6 +110,41 @@ irrelevant at every state of $S_{t-1}$ leaves $S_t$ unchanged, so the labeler ne
 it. d'Amorim and Rosu (CAV 2005) already evaluate predicates by need per monitor state; with site
 gating and early stopping this saves nothing measurable on our rules, and we do not claim it.
 
+## 2b. The confidence of a verdict
+
+All verdicts of one trajectory, for all gates, follow from the hard verdict and one number. Let $\hat\sigma_t$ be the
+letter with the hard label and $\bar\sigma_t$ its flip in the judged proposition. Put $w_t(\hat\sigma_t)=0$,
+$w_t(\bar\sigma_t)=c_t$ and $w_t(\sigma)=\infty$ for every other letter, $r_0(q_0)=0$, $r_0(q)=\infty$ for $q\ne q_0$, and
+
+$$r_t(q')=\min_{(q,\sigma):\,\delta(q,\sigma)=q'}\max\big(r_{t-1}(q),w_t(\sigma)\big),\qquad
+\kappa=\max\Big(\min_{q\in F}r_T(q),\ \min_{q\notin F}r_T(q)\Big).$$
+
+**Proposition 0.** Under Assumption S, for every $\tau\in[0,1]$:
+
+1. $S_t(\tau)=\{q: r_t(q)\le\tau\}$;
+2. $v(\tau)=v(0)$ for $\tau<\kappa$ and $v(\tau)=\textsf{abstain}$ for $\tau\ge\kappa$;
+3. a finite $\kappa$ is the smallest value, over all readings (hard letter or flip at each step) whose verdict differs from
+   $v(0)$, of the largest confidence among the flipped judgements;
+4. $\ell_{\rm ver}(\tau)=1$ if and only if $v(0)\ne v^*$ and $\tau<\kappa$. With $\kappa_{\rm cov}$ ($\kappa_{\rm sr}$) the
+   largest confidence of a wrong (wrong and relevant) judgement, $\ell_{\rm cov}(\tau)=1$ iff $\tau<\kappa_{\rm cov}$ and
+   $\ell_{\rm sr}(\tau)=1$ iff $\tau<\kappa_{\rm sr}$; if $v(0)\ne v^*$ then $\kappa\le\kappa_{\rm sr}\le\kappa_{\rm cov}\le1$.
+
+*Proof.* (1) $L_t(\tau)=\{\sigma:w_t(\sigma)\le\tau\}$; induct on $t$, the minimum is attained. (2) The run on the hard
+letters has level $0$, so one of the two minima is $0$ and the other is $\kappa$; apply (1) at $t=T$. (3) Unroll the
+recursion. (4) The first claim is (2). For the last, take the reading with the hard letter at every step whose judgement is
+wrong and irrelevant and the true letter elsewhere; it visits the true states, so its verdict is $v^*$, and it flips only
+wrong relevant judgements. $\square$
+
+The recursion itself is known: it evaluates a weighted automaton over the min-max semiring (Jaksic et al., "An Algebraic
+Framework for Runtime Verification", IEEE TCAD 2018, use it for the robustness of real-valued signals). New here is what it
+means for the gated monitor (points 2 to 4).
+
+Consequences. One pass serves all gates. The infimum in Theorem 1 is $0$ or the $\kappa$ of a calibration pair with a wrong
+hard verdict, so no grid is needed. A strictly increasing transformation of the confidences, such as temperature scaling,
+changes no verdict of the calibrated monitor. Theorem 1 holds for any monitor that returns a verdict with a confidence of at
+most $1$, for example an LLM judge. `experiments/verdict_confidence.py` tests all of this on random automata and on the
+stored probabilities, with altered recursions as negative controls.
+
 ## 3. Risk control
 
 **Units.** The exchangeable unit is the task. Task $i$ has a fixed, outcome-independent set $P_i$ of

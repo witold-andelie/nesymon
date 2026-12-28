@@ -771,11 +771,29 @@ Sources: statements of the author, the log of the original development session, 
 - **Model versions.** mlx-community/Qwen3.5-4B-4bit at commit 0e7ffd5c629ef7719d4cbc04069232580bfa9d9c,
   mlx-community/Qwen3.5-2B-4bit at 674aaa7240b91e8012fcad5d791b7dfe5ba90207; mlx-lm 0.32.2, mlx 0.32.4. GLM-5.3 calls: judge on
   18 November 2026, labeler on 22 November 2026; the version behind the name was not recorded.
-- **Not done.** Proposition 1 (control of the miss rate among true violations) is proved and implemented but was not
-  evaluated. The delay between a violation and its detection was not measured. The related papers of section 4 were not read
-  in full.
+- **Not done.** The delay between a violation and its detection was not measured. RNCM was accessible as an abstract only.
 - **Added with the human labels.** The paired tests against per-step conformal (2.17), the paired test of the 2B automaton
   against the calibrated judge (2.18) and the labeler accuracy (2.19).
+
+### 2.22 Two further runs of 28 December 2026: every method at alpha = 0.05, and the bound on missed violations
+
+Both runs use the stored probabilities and labels. The design of the second one was fixed before its results were seen (see
+the header of `experiments/miss_control.py`).
+
+- **Every method at 0.05** (`e1_main_alpha005.csv`, 200 splits; R9 left out, floor 0.059). Verdict-level calibration equals the
+  stored sweep of E2 in all 24 rule, labeler and label-set combinations. Per-step conformal is above the level on R1 with 2B
+  (17.3 % wrong) and with GLM-5.3 (9.0 %), not with 4B (3.1 %). The second case is new: at 0.10 it did not show, because the hard
+  labels of GLM-5.3 (9.1 % wrong) already meet that level.
+- **Paired test at 0.05** (`significance_alpha005.csv`, 400 repetitions). Verdict-level minus per-step on R1: 2B +33.9 points of
+  abstention (22.4 to 47.1), GLM-5.3 +13.5 (4.6 to 24.7), 4B +0.5 (-10.9 to 8.6). On R4 per-step conformal abstains on nearly
+  every transfer (differences -8.6 to -10.3 points, all intervals below zero).
+- **Missed violations** (`e10_miss_control.csv`). Rates are averaged within a task and then over tasks, so they differ slightly
+  from `trivial_baseline.csv`. With the joint bound at 0.05, 4B misses 16.3 % of the violations of R1, reports 6.5 % and leaves
+  77.2 % open. 4B errs by missing violations, 2B by false alarms (37.7 % of the compliant R1 trajectories with hard labels); the
+  joint bound does not show this difference. The miss bound alone does not limit false alarms (R1, 2B, level 0.20: 32 % wrong
+  verdicts). The number of violations limits the reachable level: 6.1 (R2) and 7.1 (R4) calibration tasks on average.
+- **Confidence of a verdict** (`docs/theory.md`, section 2b; `experiments/verdict_confidence.py`). No difference to the set
+  propagation on 20,000 random automata and on all stored trajectories; three altered recursions are detected.
 
 ## 3. Theory: what holds and what to state carefully
 
@@ -824,9 +842,16 @@ Occupied ground (search; existence of the four CRC papers also confirmed by the 
   directly checkable predicates; no noisy neural predicates.
 - **CORA** (arXiv 2604.09155): conformal risk control of an execute-or-abstain boundary for single
   GUI actions.
-- **RNCM** (NeurIPS 2026), **TRAC** (arXiv 2605.16198), **ProbGuard** (arXiv 2508.00500): temporal
-  monitors for LLM agents without finite-sample guarantees. RNCM attributes all its errors to
-  proposition grounding, which is the motivation here.
+- **RNCM** (NeurIPS 2026 workshop paper; only the abstract was accessible), **TRAC** (FAccT 2026, doi 10.1145/3805689.3812339),
+  **ProbGuard** (ASE 2026, doi 10.1145/3832783.3837413): temporal monitors for LLM agents without a bound on verdicts that are
+  wrong because of labeling errors. RNCM attributes all its errors to proposition grounding, and the correctness theorem of
+  TRAC assumes a perfect labeling function, which is the motivation here.
+- **Hoxha et al.** (arXiv 2605.13923): conformal lower bounds on the robustness of past-time STL formulas monitored from images;
+  the bounds are tighter if calibration comes after temporal aggregation. This is the closest precedent for the loss hierarchy;
+  the difference is the categorical verdict of an automaton, yes-or-no propositions, and abstention.
+- **SCOPE** (ICML 2026, arXiv 2602.13110) and **Multi-Expert CRC** (EMNLP 2026, arXiv 2608.26529): conformal control for LLM
+  judges that compare two answers; no temporal rule.
+- **Survey** by Dantas et al. (arXiv 2608.14590): lists calibrated uncertainty of safety monitors as an open problem (RG6.2).
 
 What remains specific to this work:
 

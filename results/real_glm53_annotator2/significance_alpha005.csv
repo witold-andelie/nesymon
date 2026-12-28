@@ -1,0 +1,4 @@
+rule,a,b,alpha,reps,abstain_diff,joint_error_diff,Ours_Ver_joint_error,Ours_Ver_abstain,Ours_Ver_share_above_alpha,B4_per_step_conformal_joint_error,B4_per_step_conformal_abstain,B4_per_step_conformal_share_above_alpha
+R1_write_in_confirmation_window,Ours_Ver,B4_per_step_conformal,0.05,400,"(0.1348, 0.046, 0.2471)","(-0.0593, -0.1092, -0.0172)",0.0297,0.1484,0.182,0.089,0.0136,0.925
+R2_write_matches_listed,Ours_Ver,B4_per_step_conformal,0.05,400,"(0.0203, -0.0517, 0.1264)","(-0.0001, -0.023, 0.023)",0.0292,0.0469,0.17,0.0293,0.0266,0.12
+R4_transfer_justified,Ours_Ver,B4_per_step_conformal,0.05,400,"(-0.1033, -0.1782, -0.0402)","(0.0232, 0.0, 0.0632)",0.0233,0.0036,0.087,0.0001,0.1069,0.0
