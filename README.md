@@ -1,12 +1,12 @@
-# Verdict-Level Risk Control for Neurosymbolic Runtime Monitoring of LLM Agents
+# Conformal Risk Control for Temporal Rules under Uncertain Labels: Runtime Monitoring of LLM Agents
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)
 ![MLX 0.32](https://img.shields.io/badge/MLX-0.32-black.svg)
 ![Status](https://img.shields.io/badge/paper-in%20preparation-lightgrey.svg)
 
-Code, labels and result files for the paper **"Verdict-Level Risk Control for Neurosymbolic Runtime Monitoring of
-LLM Agents"** (Wentao Ma, Czech University of Life Sciences Prague; manuscript in preparation). Every number below is
+Code, labels and result files for the paper **"Conformal Risk Control for Temporal Rules under Uncertain Labels: Runtime
+Monitoring of LLM Agents"** (Wentao Ma, Czech University of Life Sciences Prague; manuscript in preparation). Every number below is
 produced by a script in this repository. Real-data results use two label sets. The **human labels**
 (`data/labels_eval_annotator2.csv`), made by one annotator without AI help and without seeing the other set, are the ground
 truth; their tables are in `results/real_*_annotator2/`. The **partly checked labels** (`data/labels_eval.csv`), AI pre-labels
@@ -78,7 +78,7 @@ This project makes the monitor say how often its verdicts are wrong, and abstain
 | Is the difference from per-step conformal significant? | Not with 4B: abstention difference on R1 -1.3 points, 95 % interval (-14.4, +7.5). With 2B, yes: per-step conformal exceeds alpha = 0.10 in 100 % (R1) and 94 % (R9) of 400 paired repetitions, ours in 6 % and 19 %; the price is 53 (R1) and 60 (R9) points more abstention. With GLM-5.3 no interval excludes zero. | evaluation | `results/real_*_annotator2/significance.csv` |
 | The same comparison at alpha = 0.05 | Per-step conformal exceeds the level on R1 with 2B (17.3 % wrong) and with GLM-5.3 (9.0 %), in 100 % and 92.5 % of 400 paired repetitions; verdict-level calibration gives 2.8 % and 3.2 % wrong, for 33.9 (22.4 to 47.1) and 13.5 (4.6 to 24.7) points more abstention. With 4B on R1, and on R2 with every labeler, all intervals contain zero. On R4 per-step conformal abstains on nearly every transfer. Coverage-style calibration abstains on 49.1 % of R1 trajectories with 4B, verdict-level calibration on 29.6 %. | evaluation | `results/real_*_annotator2/e1_main_alpha005.csv`, `significance_alpha005.csv` |
 | Can the share of missed violations be bounded? | Yes on average (Proposition 1, tested at 0.05 to 0.30), but rare violations limit it: at a miss level of 0.20 the calibration tasks suffice in 100 % (R1), 89 % (R2) and 98.5 % (R4) of the splits, at 0.10 in 100, 12 and 24.5 %. The bound on wrong verdicts at 0.05 alone leaves 16.3 % (R1), 43.8 % (R2) and 14.3 % (R4) of the violations undetected with 4B, and most of the others on R1 are left open, not reported. | evaluation | `experiments/miss_control.py`, `results/real_*/e10_miss_control.csv` |
-| Is a threshold search needed? | No. The verdicts for all thresholds follow from the hard verdict and one number, computed in one pass (Proposition 0). The calibrated threshold is 0 or one of these numbers, and temperature scaling changes no verdict. | random automata, evaluation | `docs/theory.md`, `experiments/verdict_confidence.py` |
+| Is a threshold search needed? | No. The verdicts for all thresholds follow from the hard verdict and one number, computed in one pass (Proposition 0). In possibility theory this number, capped at 1, is the necessity of the verdict under the labels (Proposition 0a), which explains it and adds no guarantee. The calibrated threshold is 0 or one of these numbers, and temperature scaling changes no verdict. | random automata, evaluation | `docs/theory.md`, `experiments/verdict_confidence.py`, `experiments/verdict_necessity.py` |
 | Labeler size (2B vs 4B) | Qwen3.5-2B ranks worse on every proposition (pilot AUC 0.60-0.99 vs 0.80-1.00) but is rarely confidently wrong. On R1 at alpha = 0.10, verdict-level calibration keeps wrong verdicts at 6.3 % with 2B, at the cost of 60.4 % abstention. A weaker labeler costs abstention, not errors. | pilot, evaluation | `results/real_2B_annotator2/e1_main.csv` |
 | Is per-step calibration enough? | No: it calibrates judgements, not verdicts. With the 2B labeler at alpha = 0.10, per-step conformal is wrong on 29.7 % of R1 and 22.0 % of R9 trajectories; verdict-level calibration stays at 6.3 % and 5.9 %. | evaluation | `results/real_2B_annotator2/e1_main.csv` |
 | Does calibrating propositions calibrate verdicts? | No. On R1, Platt scaling nearly doubles the trajectory Brier score of the probabilistic monitor (0.105 to 0.190), although it halves the per-turn Brier score of confirm (0.136 to 0.067, partly checked labels). | evaluation | `results/real_4B_annotator2/e1_main.csv` |
@@ -252,7 +252,7 @@ The paper is in preparation; until it is published, please cite the repository a
 ```bibtex
 @unpublished{ma2026verdict,
   author = {Ma, Wentao},
-  title  = {Verdict-Level Risk Control for Neurosymbolic Runtime Monitoring of {LLM} Agents},
+  title  = {Conformal Risk Control for Temporal Rules under Uncertain Labels: Runtime Monitoring of {LLM} Agents},
   note   = {Manuscript in preparation; code at https://github.com/witold-andelie/nesymon},
   year   = {2026}
 }
@@ -266,5 +266,5 @@ documents are not redistributed here and remain under their MIT licence.
 ## Acknowledgements
 
 The author thanks Professor Vojtěch Merunka (Faculty of Economics and Management, Czech University of Life Sciences
-Prague) for his guidance on the Object-Process Methodology (OPM) framework. Trajectories and policies come from
-tau-bench (Yao et al., 2024).
+Prague) for his guidance on the Object-Process Methodology (OPM) framework, and the people who labeled the data.
+Trajectories and policies come from tau-bench (Yao et al., 2024).

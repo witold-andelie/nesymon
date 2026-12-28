@@ -145,6 +145,23 @@ changes no verdict of the calibrated monitor. Theorem 1 holds for any monitor th
 most $1$, for example an LLM judge. `experiments/verdict_confidence.py` tests all of this on random automata and on the
 stored probabilities, with altered recursions as negative controls.
 
+**Proposition 0a (the confidence as a degree of necessity).** At a step with a judged proposition give the letter with the hard
+label the possibility $1$, the letter with the other label $1-c_t$, and every other letter $0$; at any other step only the
+recorded letter is possible, with degree $1$. Let a sequence of letters have the smallest degree of its letters, a set of
+sequences the largest degree of its members ($0$ if it is empty), and let the necessity of a set be $1$ minus the possibility of
+its complement. For the set $A$ of the sequences with the verdict $v(0)$, $\mathrm{Nec}(A)=\min\{1,\kappa\}$, and for every
+$\tau<1$: $v(\tau)=v(0)$ iff $\mathrm{Nec}(A)>\tau$.
+
+*Proof.* Sequences that are not readings have degree $0$. A reading that overturns judgements has the degree $1$ minus the
+largest confidence among them. By Proposition 0 (3) the largest degree among the readings with another verdict is $1-\kappa$, or
+$0$ if there is none ($\kappa=\infty$). The second claim is Proposition 0 (2). $\square$
+
+For $p_t\ne1/2$ the degrees are the optimal transformation of $(p_t,1-p_t)$ of Dubois and Prade (Int. J. Intell. Syst. 31(3),
+2016, eq. 7); at $p_t=1/2$ they follow the convention that the answer is *true*. At the gate $1$ the necessity does not decide,
+because $\kappa=1$ and $\kappa=\infty$ both give $1$. The necessity refers to the constructed distribution and is no probability
+of a correct verdict; it adds no guarantee. Max-min propagation of possibility degrees is known (Li and Li, IEEE Trans. Fuzzy
+Syst. 21(5), 2013). `experiments/verdict_necessity.py` tests the proposition by listing all readings in exact arithmetic.
+
 ## 3. Risk control
 
 **Units.** The exchangeable unit is the task. Task $i$ has a fixed, outcome-independent set $P_i$ of
