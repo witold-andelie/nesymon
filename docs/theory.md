@@ -197,19 +197,26 @@ $\mathbb E[\bar\ell_{\rm miss}]\le\alpha_{\rm m}$ and $\mathbb E[\bar\ell_{\rm f
 by monotonicity of each loss. These are joint rates, for example
 $P(\text{true violation and declared compliant})$.
 
-**Proposition 1 (class-conditional control).** Assume the tasks are i.i.d. Fix a class
+**Proposition 1 (class-conditional control).** Assume exchangeable tasks. Fix a class
 $c\in\{\textsf{violation},\textsf{compliant}\}$, let $P_i^c\subseteq P_i$ be the pairs of task $i$ whose
 true verdict is $c$, and $\bar\ell_i^{\,c}(\tau)$ the mean verdict loss over $P_i^c$, defined for tasks
-with $P_i^c\ne\emptyset$. Let $n_c$ be the number of such calibration tasks and calibrate $\hat\tau_c$
-on them as in Theorem 1 with $\alpha\ge\frac1{n_c+1}$. Then
+with $P_i^c\ne\emptyset$, an event of positive probability for the new task. Let $n_c$ be the number of such
+calibration tasks. If $\alpha\ge\frac1{n_c+1}$, calibrate $\hat\tau_c$ on them as in Theorem 1; otherwise set $\hat\tau_c=1$. Then
 
 $$\mathbb E\big[\bar\ell_{n+1}^{\,c}(\hat\tau_c)\ \big|\ P_{n+1}^c\ne\emptyset\big]\le\alpha .$$
 
 For $c=\textsf{violation}$ this bounds the task-averaged miss rate among true violations.
 
-*Proof.* Whether $P_i^c\ne\emptyset$ is a function of task $i$ alone. Conditionally on which tasks
-satisfy it, those tasks are i.i.d. draws from the conditional task distribution, hence exchangeable,
-and Theorem 1 applies to them. $\square$
+*Proof.* Whether $P_i^c\ne\emptyset$ is a function of task $i$ alone. Consider the event that a given set of tasks,
+the new one among them, is the set of tasks that satisfy it. Permutations within this set change neither the event nor the
+joint distribution, so given the event these tasks are exchangeable. If $n_c$ is large enough, Theorem 1 applies to them;
+otherwise the threshold is 1 and the loss is 0. Averaging over the events gives the claim. $\square$
+
+The number $n_c$ is random, so the condition $\alpha\ge\frac1{n_c+1}$ cannot be a hypothesis. With the threshold
+$\max(\hat\tau,\hat\tau_c)$ the bound of Theorem 1 holds as well, but over all calibration draws and not conditionally on
+$n_c$ being large enough: take $n=2$, $\alpha=0.4$, a compliant task with a wrong verdict of confidence 0.8 or a violating
+task without error, each with probability 1/2, and miss level 1/3; given two violating calibration tasks, both thresholds are
+0 and the risk is 0.5. (Correction of 28 December 2026; `experiments/miss_control.py` already used the threshold 1.)
 
 The condition $\alpha\ge\frac1{n_c+1}$ is the binding constraint in practice: twelve calibration tasks
 with a violation cannot certify a miss rate below $1/13\approx0.077$. Sparse rules can be pooled by

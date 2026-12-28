@@ -1,0 +1,5 @@
+rule,alpha,delta,reps,tasks,abstain_diff_monitor_minus_judge,share_abstain_monitor_lower,share_abstain_equal,monitor_abstain,judge_abstain,joint_error_diff_monitor_minus_judge,share_joint_error_monitor_lower,share_joint_error_equal,monitor_joint_error,judge_joint_error,monitor_share_above_alpha,monitor_nothing_certified,judge_share_above_alpha,judge_nothing_certified
+R1_write_in_confirmation_window,0.1,0.1,400,145,"(-0.0066, -0.1839, 0.2126)",0.487,0.022,0.3009,0.3074,"(0.0036, -0.0517, 0.0575)",0.372,0.107,0.028,0.0244,0.01,0.0,0.007,0.0
+R2_write_matches_listed,0.1,0.1,400,145,"(-0.2138, -0.7529, 0.092)",0.853,0.013,0.2306,0.4444,"(0.0049, -0.046, 0.0747)",0.422,0.08,0.0334,0.0285,0.015,0.0,0.015,0.0
+R3_no_subjective_recommendation,0.1,0.1,400,145,"(-0.0295, -0.1782, 0.0747)",0.623,0.075,0.0278,0.0573,"(-0.0029, -0.0632, 0.0575)",0.49,0.065,0.0264,0.0293,0.0,0.0,0.01,0.0
+R4_transfer_justified,0.1,0.1,400,145,"(-0.1414, -0.2701, -0.0057)",0.975,0.01,0.0209,0.1623,"(0.0073, -0.069, 0.069)",0.32,0.12,0.0275,0.0202,0.005,0.0,0.013,0.0

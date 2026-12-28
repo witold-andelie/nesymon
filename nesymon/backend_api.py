@@ -46,7 +46,7 @@ class ChatBackend:
         """session: a stable id per conversation (sent as x-opencode-session for routing and prompt caching)."""
         body = json.dumps({"model": self.model, "messages": messages, **params}).encode()
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.key}",
-                   "User-Agent": "nesymon/0.1", "Accept": "application/json"}
+                   "User-Agent": "python-client/0.1", "Accept": "application/json"}
         if session:
             headers["x-opencode-session"] = session
         req = urllib.request.Request(self.url, data=body, method="POST", headers=headers)

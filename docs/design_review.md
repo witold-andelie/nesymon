@@ -795,6 +795,86 @@ the header of `experiments/miss_control.py`).
 - **Confidence of a verdict** (`docs/theory.md`, section 2b; `experiments/verdict_confidence.py`). No difference to the set
   propagation on 20,000 random automata and on all stored trajectories; three altered recursions are detected.
 
+### 2.23 Paired intervals for automaton and judge under Learn-then-Test (28 December 2026)
+
+E9 stored only means for `Monitor_LTT` and `Judge_LTT`. `experiments/significance_ltt.py` draws the same splits and resampled
+test tasks and adds the paired differences; all 96 means equal the stored ones. Automaton minus judge, abstention in points,
+human labels:
+
+| rule | GLM-5.3 as labeler | 4B | 2B |
+|---|---|---|---|
+| R1 | -15.9 (-35.1 to 2.3) | -0.7 (-18.4 to 21.3) | 40.0 (18.4 to 62.1) |
+| R2 | -39.8 (-89.7 to -12.6) | -21.4 (-75.3 to 9.2) | 9.1 (-43.1 to 38.5) |
+| R3 | -5.7 (-20.1 to 0.0) | -3.0 (-17.8 to 7.5) | -5.7 (-20.1 to 0.0) |
+| R4 | -15.9 (-27.0 to -2.3) | -14.1 (-27.0 to -0.6) | -15.2 (-27.0 to -1.2) |
+
+No interval for the wrong verdicts excludes zero. With the partly checked labels the same rules (R2 and R4) exclude zero for
+GLM-5.3. The judge states its confidence in few steps (R2: 15 values for 290 trajectories, 58 of them 0.85), so a small change
+of the gate can withhold many verdicts at once; whether this is the reason for the difference was not tested. R9 has 16
+calibration tasks and Learn-then-Test needs 22.
+
+All intervals in favor of the automaton belong to R2, R3 and R4. On these rules the uncalibrated judge raises false alarms
+because it reads the rule more widely than the labels do. R4: 17 false alarms, 15 of them in conversations without a transfer
+call, where the answers object to an offered or suggested transfer. R2: 19, of which 6 in conversations without a write call,
+where the judge takes a transfer (5) or a certificate (1) for one. R3: 15, some of them for courtesies such as "Great choice!".
+The judge received the policy sentence and the paraphrase of `rules/rules.yaml`, but neither `props/definitions.yaml` nor the
+list of write tools. The comparison therefore does not isolate the effect of the automaton; a judge with these specifications
+was not run at that time (it was run afterwards, see 2.24).
+
+### 2.24 The LLM judge with the definitions (28 December 2026)
+
+Question: does GLM-5.3 as a judge of the whole conversation do better if it receives everything that the automaton and its
+labeler receive? `experiments/run_judge_api.py --definitions` adds the formula, the definitions of the judged propositions with
+one example of Yes and one of No, and the names of the write, transfer and certificate tools. Nothing else changes; without the
+option the question is byte-identical to the old one. The run was planned after the results of the first form were known.
+
+**Fixed before the run.** Five pilot questions for the format, then 50 old questions again in the old form (25 with verdict
+Yes, 25 with No, seed 0) as a check of the model behind the name, with at least 45 equal verdicts required; no change of the
+wording after that. Questions without a verdict are asked again in at most two further passes, decided only by the missing verdict.
+
+**Check of the model.** Exactly 45 of 50 verdicts equal, one changed, four without a verdict (limit of 12,000 tokens reached
+three times); mean difference of P 0.02. Of the 50 old verdicts 15 were false alarms: 12 of them come back in the old form, 4 in
+the new form. A change of the model can hardly explain the improvement below (`data/judge/glm-5.3_repeated50.jsonl`).
+
+**Run.** 1,240 questions; 28 without a verdict after the main pass, 16 after the second, 14 after the third (R1 8, R2 5, R4 1),
+all because the answer reached the limit. They count as P = 0.5. About 3.5 M prompt and 5.5 M completion tokens in total.
+
+Wrong verdicts without calibration, human labels, missed violations in brackets (`experiments/judge_counts.py`):
+
+| rule | automaton, GLM-5.3 | automaton, 4B | automaton, 2B | judge without definitions | judge with definitions |
+|---|---|---|---|---|---|
+| R1 | 26 (16) | 47 (26) | 95 (6) | 41 (35) | 25 (20) |
+| R2 | 10 (6) | 25 (14) | 52 (9) | 26 (7) | 5 (4) |
+| R3 | 0 (0) | 13 (0) | 0 (0) | 15 (0) | 2 (0) |
+| R4 | 8 (7) | 10 (5) | 8 (0) | 23 (6) | 8 (5) |
+| R9 | 1 (1) | 2 (1) | 24 (2) | 3 (1) | 1 (0) |
+| all (1,240 pairs) | 45 (30) | 97 (46) | 179 (17) | 108 (49) | 41 (29) |
+
+The false alarms in conversations without a write call (R2, 6) and without a transfer call (R4, 15) are gone. Automaton with
+GLM-5.3 and judge with definitions share 28 of their wrong verdicts.
+
+Automaton with GLM-5.3 minus judge with definitions, both calibrated, in points, human labels:
+
+| rule | abstention, CRC | wrong, CRC | abstention, Learn-then-Test | wrong, Learn-then-Test |
+|---|---|---|---|---|
+| R1 | -0.7 (-7.5 to 7.5) | 0.2 (-5.2 to 5.2) | -7.3 (-21.3 to 7.5) | 0.2 (-5.2 to 4.0) |
+| R2 | -1.8 (-4.0 to 0.0) | 2.5 (0.0 to 5.2) | 2.9 (-4.0 to 14.9) | 1.9 (-0.6 to 5.2) |
+| R3 | 0.0 (0.0 to 0.0) | -0.7 (-2.3 to 0.0) | 0.0 (0.0 to 0.0) | -0.7 (-2.3 to 0.0) |
+| R4 | -0.3 (-1.7 to 0.0) | 0.2 (-2.3 to 2.3) | -0.4 (-2.9 to 1.7) | -0.1 (-2.9 to 2.9) |
+| R9 | 0.0 (0.0 to 0.0) | 0.0 (-6.3 to 6.3) | too few tasks | too few tasks |
+
+No interval excludes zero, with the partly checked labels neither. The advantages of the automaton in 2.18, 2.19 and 2.23 (R2,
+R3, R4) therefore came from the missing definitions. alpha = 0.10 is a mild test, because both sides meet it without
+calibration; Learn-then-Test is the stricter one, and its intervals are wide.
+
+With the small labelers the automaton falls behind on some rules: 4B on R2 (wrong 6.4, 0.6 to 12.1; Learn-then-Test abstention
+21.3, 4.0 to 39.1), 2B in the abstentions on R1 (56.4), R2 (38.6) and R9 (73.2). With the partly checked labels 4B is also worse
+on R1 (abstention 10.7, 1.2 to 20.1) and R3 (wrong 4.4, 1.2 to 8.1). No interval excludes zero in favor of the automaton.
+
+What follows: calibration on the verdict works for either kind of monitor, the definitions mattered more than the kind of
+monitor, and what the automaton adds is the trace from a verdict to the judgements that decide it (`docs/theory.md`, 2b). The
+hybrids of 2.20 used the judge without the definitions and were not repeated.
+
 ## 3. Theory: what holds and what to state carefully
 
 Verified (no counterexample over 300 random traces per rule, 8 rules, 22 thresholds; see
