@@ -1,6 +1,6 @@
 # Design review and decision log
 
-Last updated 2026-11-23. "Checked" means verified by code or data in this repository; "search" means
+Last updated 2026-12-28 (corrections and decisions of that day: 2.21). "Checked" means verified by code or data in this repository; "search" means
 a web search (titles and abstracts only); "author" means a decision or verification supplied by the
 project author and not re-verified here.
 
@@ -20,14 +20,14 @@ project author and not re-verified here.
 | Shift detection (E6) | Label-free indicators only (labeler confidence, abstention rate); stated to detect input shift only | Implemented in `analyses.cross_domain` |
 | Uncertainty reporting | Task-level bootstrap intervals; paired resampling tests for method comparisons | Implemented (`bootstrap_ci`, `experiments/significance*.py`), reported in 2.17 to 2.20 |
 | Pilot hygiene | Proposition definitions are iterated on pilot tasks only; pilot tasks are excluded from the final evaluation | Implemented (`data/pilot_tasks.json`) |
-| Label release | Publish the human-checked proposition labels as a dataset | Released in the repository: 835 pilot and 5,431 evaluation judgements, both double-annotated (evaluation kappa 0.936) |
+| Label release | Publish the proposition labels as a dataset | Released in the repository: 835 pilot judgements by two annotators, adjudicated by a third person; 5,431 evaluation judgements by one human annotator, and a second set of partly checked agent pre-labels (2.21) |
 | Labeler | Qwen3.5-4B (main) and Qwen3.5-2B (size ladder), 4-bit MLX, local | Done for all 6,266 judgements (2.12, 2.14) |
-| Evaluation labels | Reviewer-checked agent pre-labels as ground truth; independent second annotation; disagreements not adjudicated, sensitivity analysis instead | Done (2.15, 2.16) |
+| Evaluation labels | Second annotator's independent human labels as ground truth since 2026-12-28; partly checked agent pre-labels as the comparison set; differences not adjudicated | Done (2.15, 2.16, 2.21) |
 | LLM-judge baseline | GLM-5.3 through an OpenAI-compatible API, alone and with verdict-level calibration | Done (2.18) |
 | Frontier labeler | GLM-5.3 as per-turn labeler under the automaton, compared with GLM-5.3 as judge | Done (2.19) |
 | Framing | The verdict-level loss and its calibration are the core contribution; the automaton with a small local labeler is one instance of it (2.18) | Confirmed by the author (2026-11-22) |
 | High-probability guarantee | Learn-then-Test with Hoeffding-Bentkus p-values and fixed-sequence testing, next to CRC | Done (2.20) |
-| Hybrid of automaton and judge | Per-rule router and per-trajectory cascade, both certified by Learn-then-Test | Done (2.20) |
+| Hybrid of automaton and judge | Per-rule router and per-trajectory cascade, both with Learn-then-Test | Done (2.20); exploratory, designed after seeing evaluation results (2.21) |
 
 ## 2. Evidence gathered so far
 
@@ -261,6 +261,10 @@ deleted; `results/pilot_probs_7B_definitions_v1.jsonl` is kept as the source of 
 Earlier measurement: Qwen3.5-9B (4 bits) runs on the 16 GB machine at 4.5 s per judgement with reasoning switched off in
 the chat template, so the pilot takes about an hour and the remaining 5,431 judgements about 7 hours.
 
+**Correction (2026-12-28).** The comparison above was made before the cache error of section 2.12 was fixed. The error
+caused the "near chance" result of Qwen3.5-9B and also affected the numbers of Qwen3.5-4B. After the fix only 4B and 2B
+were run again, so there is no valid evidence that 4B is better than 9B or than the other models.
+
 ### 2.10 Blind pre-annotation of the pilot by a frontier model (checked)
 
 Claude (the assistant maintaining this repository, not one of the evaluated labelers) judged all 835
@@ -447,12 +451,13 @@ Provisional evaluation (pre-labels as ground truth, alpha = 0.10, 100 repetition
 - Verdict-level calibration abstains less than coverage-style calibration in every row where both meet alpha,
   but with 2B on R1 the gap is small (0.629 vs 0.680).
 
-### 2.15 Final results on the human-checked evaluation labels
+### 2.15 Results on the partly checked evaluation labels
 
-The evaluation pre-labels were checked by one reviewer (`results/check.csv`, 18 November 2026): all 5,431 rows
-reviewed, the 36 rows on which two agents disagreed adjudicated with written reasons, and 24 labels changed (22 confirm
-0 to 1, one confirm 1 to 0, one matches_listed 1 to 0), all among those 36. The final label file is
-`data/labels_eval.csv`. `experiments/run_all.py` was rerun for both labelers with 200 repetitions; outputs are in
+The evaluation pre-labels were checked in part by the author (`results/check.csv`, 18 November 2026): the 36 rows on which
+two agents disagreed were decided with written reasons, other rows were spot-checked, and 24 labels changed (22 confirm
+0 to 1, one confirm 1 to 0, one matches_listed 1 to 0), all among those 36. (Corrected on 2026-12-28; an earlier version
+said that all 5,431 rows were reviewed.) The final label file is
+`data/labels_eval.csv`. `experiments/run_all.py` was rerun for both labelers with `--reps 200` (the main table uses at most 50 splits, the sweep over alpha 200); outputs are in
 `results/real_4B/` and `results/real_2B/`. Because so few labels changed, every number in sections 2.13 and 2.14 moved by
 at most about one point; those sections are kept as the provisional record.
 
@@ -518,7 +523,8 @@ Agreement with the reviewed labels (`data/labels_eval.csv`):
 - Decision (18 November 2026): the 83 disagreements are not adjudicated. Ground truth stays the reviewed labels
   (`data/labels_eval.csv`), agreement is reported, and every experiment is rerun with the second annotator's labels
   as ground truth as a sensitivity analysis (`results/real_4B_annotator2/`, `results/real_2B_annotator2/`). The
-  disagreements stay listed in `results/adjudication_eval.csv` in case a reviewer asks for adjudication.
+  disagreements stay listed in `results/adjudication_eval.csv` in case a reviewer asks for adjudication. The choice of the
+  ground truth was reversed on 28 December 2026 (2.21).
 
 Sensitivity analysis: alpha = 0.10, wrong verdicts / abstention, reviewer labels -> second annotator's labels.
 
@@ -538,7 +544,7 @@ Sensitivity analysis: alpha = 0.10, wrong verdicts / abstention, reviewer labels
 
 ### 2.17 Paired significance test against per-step conformal
 
-`experiments/significance.py`, 400 repetitions, alpha = 0.10, human-checked labels. Each repetition draws a 40/60
+`experiments/significance.py`, 400 repetitions, alpha = 0.10, partly checked labels (`data/labels_eval.csv`). Each repetition draws a 40/60
 task split, calibrates both methods on the same calibration tasks and scores both on the same resampled test tasks.
 Output: `results/real_4B/significance.csv`, `results/real_2B/significance.csv`.
 
@@ -558,6 +564,20 @@ Output: `results/real_4B/significance.csv`, `results/real_2B/significance.csv`.
   confidence bound on the calibration risk, as in Learn-then-Test) is the standard remedy; it was
   added as a variant (2.20).
 
+The same test with the second annotator's labels (added on 2026-12-28; `results/real_*_annotator2/significance.csv`):
+
+| Labeler, rule | Abstention, ours minus per-step (95 % interval) | Joint error, ours minus per-step (95 % interval) | Share of repetitions above alpha: ours / per-step |
+| --- | --- | --- | --- |
+| 4B, R1 | -0.013 (-0.144, 0.075) | 0.007 (-0.035, 0.069) | 0.27 / 0.16 |
+| 4B, R2 | -0.004 (-0.098, 0.086) | 0.003 (-0.035, 0.046) | 0.22 / 0.19 |
+| 2B, R1 | 0.527 (0.397, 0.655) | -0.229 (-0.333, -0.126) | 0.06 / 1.00 |
+| 2B, R2 | 0.039 (-0.121, 0.201) | -0.009 (-0.069, 0.058) | 0.17 / 0.16 |
+| 2B, R9 | 0.601 (0.250, 0.896) | -0.180 (-0.354, -0.021) | 0.19 / 0.94 |
+| GLM-5.3, R1 | 0.035 (0.000, 0.109) | -0.015 (-0.063, 0.000) | 0.28 / 0.36 |
+| GLM-5.3, R2 | -0.003 (-0.035, 0.000) | 0.001 (0.000, 0.012) | 0.00 / 0.00 |
+
+On R9 the two methods give the same verdicts with 4B and with GLM-5.3. The conclusions are those of the table above.
+
 ### 2.18 LLM-judge baseline B1 (GLM-5.3) with and without verdict-level risk control
 
 `experiments/run_judge_api.py` through the opencode Go endpoint (model `glm-5.3`, temperature 0): one call per
@@ -565,8 +585,8 @@ evaluation trajectory and rule with linguistic propositions (1,240 calls; 2.36 M
 in the main pass). The judge sees the conversation with tool calls, the domain's verbatim policy quote and the rule
 statement the monitor checks, and answers with a verdict and a confidence (50-100), converted to P(violation). Six
 answers (0.5 percent) gave no verdict after three attempts because the reasoning ran past 12,000 tokens; they are
-set to P = 0.5. Raw answers: `data/judge/glm-5.3.jsonl`. Evaluation: `experiments/e1_judge.py`, same tasks, truth and
-200 task splits as the main table; `results/real_judge/` (reviewer labels) and `results/real_judge_annotator2/`.
+set to P = 0.5. Raw answers: `data/judge/glm-5.3.jsonl`. Evaluation: `experiments/e1_judge.py`, same tasks and
+truth as the main table, 200 task splits (main table: 50); `results/real_judge/` (reviewer labels) and `results/real_judge_annotator2/`.
 
 alpha = 0.10, wrong verdicts / abstention:
 
@@ -609,7 +629,8 @@ and resampled test tasks for both; `results/real_judge/significance_vs_4B.csv`, 
   abstain less (in 89 percent of repetitions, 75 percent with the second annotator's labels); on R4 the monitor
   tends to make fewer wrong verdicts, with an interval that just reaches zero. The fair summary: the calibrated
   frontier judge and the calibrated automaton with a 4B labeler perform alike; neither dominates.
-- With the 2B labeler the calibrated judge abstains significantly less on R1, R2 and R9, at similar error.
+- With the 2B labeler the calibrated judge abstains significantly less on R1, R2 and R9, at similar error. The second
+  annotator's labels give the same result (+0.498, +0.323 and +0.728; `results/real_judge_annotator2/significance_vs_2B.csv`).
 - Per-repetition risk: the calibrated judge exceeds alpha in 32 percent of repetitions on R1 and 19 percent on R4,
   the monitor in 25 and 0 percent; both guarantees hold only in expectation.
 
@@ -629,6 +650,15 @@ Labeler accuracy at the 0.5 cut-off against the reviewer labels (all 5,431 judge
 | Qwen3.5-4B | 0.907 (0.091) | 0.811 | 0.891 | 0.844 | 0.933 |
 | Qwen3.5-2B | 0.911 (0.074) | 0.887 | 0.687 | 0.812 | 0.881 |
 | GLM-5.3 | 0.973 (0.020) | 0.954 | 0.951 | 0.750 | 0.973 |
+
+This table counts a probability of exactly 0.5 as No. The monitor and `experiments/label_quality.py` count it as Yes (52
+judgements with 4B, 96 with 2B, 38 with GLM-5.3). With that rule and the second annotator's labels (added on 2026-12-28):
+
+| Labeler | All | confirm | matches_listed | transfer_justified | asks_compensation |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3.5-4B | 0.900 (0.091) | 0.793 | 0.899 | 0.688 | 0.945 |
+| Qwen3.5-2B | 0.919 (0.073) | 0.895 | 0.786 | 0.750 | 0.888 |
+| GLM-5.3 | 0.977 (0.019) | 0.956 | 0.964 | 0.750 | 0.989 |
 
 Main table at alpha = 0.10 (reviewer labels; second annotator's labels in brackets), wrong verdicts / abstention:
 
@@ -660,13 +690,14 @@ Paired test, automaton with the GLM-5.3 labeler minus calibrated GLM-5.3 judge (
 | R4 | -0.025 (-0.121, 0.000) | -0.039 (-0.092, +0.012) | 0.5 % / 19 % |
 | R9 | -0.004 (-0.042, 0.000) | 0.000 (-0.063, +0.063) | 1 % / 2 % |
 
-- Holding the model fixed, the automaton is never significantly worse: on R1 the two are alike (the automaton tends to abstain
+- With the same model in both roles, the automaton is never significantly worse: on R1 the two are alike (the automaton tends to abstain
   less), and on R2, R3 and R4 it makes fewer wrong verdicts without abstaining. Only R3 is significant at the 95
   percent level (also with the second annotator's labels, -0.051, interval -0.098 to -0.012).
-- This answers the question left open in 2.18: the judge's advantage over the 4B automaton appears to come from the
-  stronger model, not from reading the whole conversation. With the same model, decomposing the rule into per-turn
-  propositions and an automaton costs nothing on R1 and helps on the rules whose violation the judge must find in a
-  long conversation.
+- What this shows is limited (corrected on 2026-12-28). The per-turn prompt contains the definition of the proposition and
+  two examples; the judge prompt contains only the policy text and one sentence per rule. Better results of the automaton
+  can come from the definitions, from the decomposition into turns, or from both. The comparison is between two complete
+  set-ups; it does not show that the automaton itself helps, nor why the judge does better than the 4B automaton on R1.
+  A judge that is given the same definitions was not run.
 - Caveat: one API model, whose behaviour can change behind the same name; the stored answers fix these numbers.
 
 ### 2.20 High-probability guarantee (Learn-then-Test) and hybrids of automaton and judge
@@ -708,10 +739,43 @@ Wrong verdicts / abstention, and the share of repetitions whose test risk exceed
   the judge on 5 to 10 percent of trajectories and abstains on 3 percent.
 - With the second annotator's labels the same pattern holds (largest LTT share above alpha 1.5 percent; router R1
   with 2B 0.374 against 0.707 for the monitor).
+- Design history (added on 2026-12-28): the hybrids were designed on the evaluation data. Before the final version, cascades
+  with 2, 3, 5, 8 and 15 gates and two other combinations (a verdict only when both agree; a verdict when either gives one
+  and they do not conflict) were tried, and none was better than the better single method. The five gates and the router
+  were chosen after that, without a held-out set, so the results of the hybrids are exploratory. delta = 0.10 was also set
+  after the CRC results were known.
 - Reading for the paper: CRC gives the expected-risk guarantee at low abstention; LTT gives the per-deployment
   guarantee at roughly double the abstention on hard rules. Which to report as the main method is a choice of
   guarantee, not of performance; the paper should present both. The router is the practical hybrid: a local
   automaton for rules it handles, a frontier judge only for rules where the labeler is weak.
+
+### 2.21 Corrections and decisions of 28 December 2026
+
+Sources: statements of the author, the log of the original development session, and counts from the files here.
+
+- **Origin of the labels.** Pilot: two human annotators; the 33 disagreements were decided by a third person, whose first
+  round saw only a summary of the disagreements (`data/label_adjudication_notes.md`). `data/labels_eval.csv`: agent
+  pre-labels (Claude 3,794, hy4 1,481, Codex 156); the author checked the 36 disputed rows and spot-checked others. That
+  `results/check.csv` names the author in every row does not mean that every row was checked. The accuracy of hy4 was never
+  measured on the pilot. `data/labels_eval_annotator2.csv`: all 5,431 judgements by the second annotator, without AI help and
+  without seeing the other labels.
+- **Ground truth.** The second annotator's labels are now the ground truth, because they are the only complete human labels
+  of the evaluation set. The change was made after both sets of results were known, and both are reported. The kappa of 0.936
+  compares human labels with partly checked agent pre-labels; agreement between two humans is measured on the pilot only (0.84).
+- **Trivial monitor.** A monitor that always answers "compliant" is wrong on 14.1 % (R1), 6.6 % (R2), 0 % (R3), 8.3 % (R4) and
+  6.3 % (R9) of trajectories and meets alpha = 0.10 on every rule except R1 (`results/trivial_baseline.csv`). alpha = 0.10 was
+  fixed before any data were seen, and 0.05 was part of the planned sweep. The paper should put 0.05 first and say why, and
+  report 0.10 as well.
+- **Definitions.** The rule that accepting a transfer is not a confirmation is only in the instructions of the agent
+  pre-annotators, not in `props/definitions.yaml`, which the labelers and the second annotator used.
+- **Model versions.** mlx-community/Qwen3.5-4B-4bit at commit 0e7ffd5c629ef7719d4cbc04069232580bfa9d9c,
+  mlx-community/Qwen3.5-2B-4bit at 674aaa7240b91e8012fcad5d791b7dfe5ba90207; mlx-lm 0.32.2, mlx 0.32.4. GLM-5.3 calls: judge on
+  18 November 2026, labeler on 22 November 2026; the version behind the name was not recorded.
+- **Not done.** Proposition 1 (control of the miss rate among true violations) is proved and implemented but was not
+  evaluated. The delay between a violation and its detection was not measured. The related papers of section 4 were not read
+  in full.
+- **Added with the human labels.** The paired tests against per-step conformal (2.17), the paired test of the 2B automaton
+  against the calibrated judge (2.18) and the labeler accuracy (2.19).
 
 ## 3. Theory: what holds and what to state carefully
 
@@ -770,7 +834,7 @@ What remains specific to this work:
   monotonicity and the loss hierarchy;
 - guarantees for ordering and response properties, which per-call methods do not cover;
 - the regime characterisation (when the approach helps, when it collapses);
-- the released label set (6,266 double-annotated proposition judgements on tau-bench).
+- the released label sets (6,266 proposition judgements on tau-bench; their origin is described in 2.21).
 
 Positioning after the judge baseline (2.18, 2.19): verdict-level calibration applied to an end-to-end LLM judge meets
 alpha as well, and with the 4B labeler neither the judge nor the automaton dominates. With the same model as labeler
@@ -831,7 +895,7 @@ Check quartile and warning-list status before choosing.
 
 ## 8. Next steps
 
-Done: pilot and evaluation labels (double-annotated), both labelers, all experiments E1-E8, sensitivity to the
+Done: pilot and evaluation labels (origin: 2.21), both labelers, all experiments E1-E8, sensitivity to the
 annotator, significance tests, the LLM-judge baseline, GLM-5.3 as labeler under the automaton (2.19).
 
 Also done: the high-probability guarantee (Learn-then-Test) and the router and cascade hybrids (2.20). The framing

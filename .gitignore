@@ -12,6 +12,8 @@ __pycache__/
 data/raw/
 data/probs/*
 !data/probs/glm-5.3.jsonl
+!data/probs/mlx-community__Qwen3.5-4B-4bit.jsonl
+!data/probs/mlx-community__Qwen3.5-2B-4bit.jsonl
 .venv/
 data/preannotation/batches/
 data/preannotation/pilot_batches/
